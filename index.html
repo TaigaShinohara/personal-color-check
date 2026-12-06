@@ -450,24 +450,52 @@
   .rpage .swatch span{line-height:1.2}
   .rpage .diag b{font-size:var(--fs-small)}
   .helpInner{max-height:92dvh;overflow-y:auto}
-  /* Analyzing cut-in (v1.8.4): flowing multi-colour gradient, scan icon, 3-stage text */
-  #analyzeOverlay{position:fixed;inset:0;z-index:95;display:none;align-items:center;justify-content:center;flex-direction:column;gap:22px;color:#fff;text-align:center;padding:24px;background:linear-gradient(120deg,#c2703e,#b85c38,#8a8b4a,#5b7a9e,#7b6ba8,#c2703e);background-size:300% 300%;animation:anaFlow 6s ease infinite}
+  /* Analyzing cut-in (v1.8.4, polished v1.8.5): layered flowing colour,
+     scan icon with sonar rings, 3-stage text, completion reaction, haptics */
+  #analyzeOverlay{position:fixed;inset:0;z-index:95;display:none;align-items:center;justify-content:center;flex-direction:column;gap:24px;color:#fff;text-align:center;padding:24px;background:#2a2126;overflow:hidden}
   #analyzeOverlay.show{display:flex}
-  @keyframes anaFlow{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
-  .anaIcon{position:relative;width:132px;height:132px}
-  .anaIcon svg{width:100%;height:100%;display:block}
-  .anaScan{position:absolute;left:14%;right:14%;height:3px;border-radius:99px;background:rgba(255,255,255,.95);box-shadow:0 0 14px rgba(255,255,255,.9);animation:anaSweep 1.15s ease-in-out infinite alternate}
-  @keyframes anaSweep{from{top:16%}to{top:82%}}
+  #analyzeOverlay::before{content:"";position:absolute;inset:-45%;background:conic-gradient(from 0deg,#c2703e,#d9a441,#8a8b4a,#5b7a9e,#7b6ba8,#c96f8e,#c2703e);filter:blur(52px) saturate(1.25);opacity:.85;animation:anaSpin 16s linear infinite}
+  #analyzeOverlay::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 42%,rgba(0,0,0,0) 30%,rgba(20,12,16,.42) 100%)}
+  #analyzeOverlay>*{position:relative;z-index:1}
+  @keyframes anaSpin{to{transform:rotate(360deg)}}
+  #analyzeOverlay.done::before{animation-duration:3.5s;filter:blur(46px) saturate(1.6)}
+  .anaIcon{position:relative;width:136px;height:136px}
+  .anaIcon svg{width:100%;height:100%;display:block;filter:drop-shadow(0 4px 18px rgba(0,0,0,.35))}
+  .anaIcon::before,.anaIcon::after{content:"";position:absolute;inset:6px;border-radius:50%;border:2px solid rgba(255,255,255,.55);animation:anaSonar 2.2s ease-out infinite}
+  .anaIcon::after{animation-delay:1.1s}
+  @keyframes anaSonar{0%{transform:scale(.72);opacity:.7}70%{opacity:0}100%{transform:scale(1.3);opacity:0}}
+  .anaScan{position:absolute;left:13%;right:13%;height:4px;border-radius:99px;background:linear-gradient(90deg,transparent,#fff 30%,#fff 70%,transparent);box-shadow:0 0 16px rgba(255,255,255,.95);animation:anaSweep 1.3s cubic-bezier(.45,0,.55,1) infinite alternate}
+  @keyframes anaSweep{from{top:15%}to{top:83%}}
   .anaPulse{animation:anaPulse 1.6s ease-in-out infinite;transform-origin:center}
-  @keyframes anaPulse{0%,100%{opacity:.55}50%{opacity:1}}
-  #anaText{font-size:var(--fs-h3);font-weight:800;letter-spacing:.04em;min-height:1.6em;text-shadow:0 1px 10px rgba(0,0,0,.25)}
-  .anaDots{display:flex;gap:8px;justify-content:center;margin-top:10px}
-  .anaDots i{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.35)}
-  .anaDots i.on{background:#fff}
+  @keyframes anaPulse{0%,100%{opacity:.5}50%{opacity:1}}
+  #anaCheckG{opacity:0}
+  #anaCheckG circle,#anaCheckG path{stroke-dasharray:100;stroke-dashoffset:100}
+  #analyzeOverlay.done .anaFace{opacity:0;transition:opacity .18s}
+  #analyzeOverlay.done .anaScan,#analyzeOverlay.done .anaIcon::before,#analyzeOverlay.done .anaIcon::after{display:none}
+  #analyzeOverlay.done #anaCheckG{opacity:1}
+  #analyzeOverlay.done #anaCheckG circle{animation:anaDraw .45s ease-out both}
+  #analyzeOverlay.done #anaCheckG path{animation:anaDraw .35s .3s ease-out both}
+  @keyframes anaDraw{to{stroke-dashoffset:0}}
+  #analyzeOverlay.done .anaIcon{animation:anaPop .55s cubic-bezier(.2,1.8,.35,1) both}
+  @keyframes anaPop{0%{transform:scale(.86)}60%{transform:scale(1.09)}100%{transform:scale(1)}}
+  .anaBurst{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none}
+  .anaBurst i{position:absolute;left:-4px;top:-4px;width:8px;height:8px;border-radius:50%;background:#fff;opacity:0}
+  #analyzeOverlay.done .anaBurst i{animation:anaBurst .6s cubic-bezier(.1,.8,.3,1) both}
+  @keyframes anaBurst{0%{opacity:1;transform:translate(0,0) scale(1)}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.4)}}
+  #anaText{font-size:var(--fs-h3);font-weight:800;letter-spacing:.04em;min-height:1.6em;text-shadow:0 1px 12px rgba(0,0,0,.45)}
+  #anaText.swap{animation:anaSwap .38s ease both}
+  @keyframes anaSwap{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+  .anaDots{display:flex;gap:8px;justify-content:center;margin-top:12px}
+  .anaDots i{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.35);transition:all .3s ease}
+  .anaDots i.on{background:#fff;transform:scale(1.35)}
   @media (prefers-reduced-motion: reduce){
-    #analyzeOverlay{animation:none}
+    #analyzeOverlay::before{animation:none}
     .anaScan{animation:none;top:50%}
-    .anaPulse{animation:none}
+    .anaPulse,.anaIcon::before,.anaIcon::after{animation:none}
+    .anaIcon::before,.anaIcon::after{display:none}
+    #analyzeOverlay.done .anaIcon{animation:none}
+    #analyzeOverlay.done .anaBurst i{animation:none}
+    #anaText.swap{animation:none}
   }
   @media (max-height:720px){
     .resultHero{padding:14px}
@@ -682,12 +710,17 @@
       <path d="M86 14 h14 a6 6 0 0 1 6 6 v14"/>
       <path d="M106 86 v14 a6 6 0 0 1-6 6 H86"/>
       <path d="M34 106 H20 a6 6 0 0 1-6-6 V86"/>
-      <g class="anaPulse">
+      <g class="anaPulse anaFace">
         <circle cx="60" cy="50" r="15"/>
         <path d="M32 96 c4-14 15-21 28-21 s24 7 28 21"/>
       </g>
+      <g id="anaCheckG" stroke-width="6">
+        <circle cx="60" cy="60" r="34" pathLength="100"/>
+        <path d="M43 61 l12 12 l23-25" pathLength="100"/>
+      </g>
     </svg>
     <div class="anaScan"></div>
+    <div class="anaBurst" aria-hidden="true"><i style="--dx:0px;--dy:-64px"></i><i style="--dx:45px;--dy:-45px"></i><i style="--dx:64px;--dy:0px"></i><i style="--dx:45px;--dy:45px"></i><i style="--dx:0px;--dy:64px"></i><i style="--dx:-45px;--dy:45px"></i><i style="--dx:-64px;--dy:0px"></i><i style="--dx:-45px;--dy:-45px"></i></div>
   </div>
   <div>
     <div id="anaText">肌の色を分析しています</div>
@@ -1961,10 +1994,28 @@
   var anaText=document.getElementById('anaText');
   var anaStage=0;
   var ANA_STAGES=['肌の色を分析しています','照明の色かぶりを補正しています','似合う色を詳しく調べています'];
+  function pccBuzz(pattern){
+    try{ if(window.PccBridge && PccBridge.vibrate){ PccBridge.vibrate(pattern); return; } }catch(e){}
+    try{ if(navigator.vibrate){ navigator.vibrate(pattern.split(',').map(function(n){ return parseInt(n,10)||0; })); } }catch(e){}
+  }
+  function anaSwapText(t){
+    if(!anaText) return;
+    anaText.textContent=t;
+    anaText.classList.remove('swap'); void anaText.offsetWidth; anaText.classList.add('swap');
+  }
   function anaShowStage(i){
     anaStage=i;
-    if(anaText) anaText.textContent=ANA_STAGES[i];
+    anaSwapText(ANA_STAGES[i]);
+    if(i>0) pccBuzz('0,12');
     if(anaOverlay){ var ds=anaOverlay.querySelectorAll('.anaDots i'); Array.prototype.forEach.call(ds,function(d,j){ d.classList.toggle('on', j<=i); }); }
+  }
+  function anaFinish(){
+    if(!anaOverlay) return;
+    anaOverlay.classList.add('done');
+    anaSwapText('分析が終わりました！');
+    var ds=anaOverlay.querySelectorAll('.anaDots i');
+    Array.prototype.forEach.call(ds,function(d){ d.classList.add('on'); });
+    pccBuzz('0,35,70,55');
   }
   analyzeBtn.addEventListener('click',function(){
     if(!photos.length || isAnalyzing) return;
@@ -1976,12 +2027,13 @@
     progress.classList.add('show');
     anaShowStage(0);
     if(anaOverlay) anaOverlay.classList.add('show');
-    var anaIv=setInterval(function(){ anaShowStage(Math.min(2,anaStage+1)); },700);
+    var anaIv=setInterval(function(){ anaShowStage(Math.min(2,anaStage+1)); },850);
+    pccBuzz('0,15');
     var steps=['顔の位置を検出しています…','額・両頬・あごの肌を部位別に測っています…','照明の色かぶりを補正しています…','Lab色空間で4シーズンへの近さを計算しています…'];
     var si=0; progressText.textContent=steps[0];
     var iv=setInterval(function(){ si=(si+1)%steps.length; progressText.textContent=steps[si]; },260);
     var reduceMotion=window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    var minWait=reduceMotion ? 1500 : 2100;
+    var minWait=reduceMotion ? 1800 : 2550;
     var t0=Date.now();
 
     // Yield one animation frame so the scanning bar and spinner visibly paint before heavy canvas pixel work
@@ -1994,18 +2046,23 @@
           var elapsed=Date.now()-t0;
           var remain=Math.max(0, minWait-elapsed);
           setTimeout(function(){
-            clearInterval(iv); clearInterval(anaIv); if(anaOverlay) anaOverlay.classList.remove('show');
+            clearInterval(iv); clearInterval(anaIv);
             isAnalyzing=false;
             previewBox.classList.remove('scanning');
             progress.classList.remove('show');
             analyzeBtn.disabled=false;
             var ok=out.filter(Boolean);
             if(!ok.length){
+              if(anaOverlay) anaOverlay.classList.remove('show');
               showError('写真から肌色を読み取れませんでした。顔が大きく正面に写った、明るい写真でお試しください。');
               errorBox.scrollIntoView({behavior:'smooth',block:'center'});
               return;
             }
-            render(aggregate(ok));
+            anaFinish();
+            setTimeout(function(){
+              if(anaOverlay) anaOverlay.classList.remove('show','done');
+              render(aggregate(ok));
+            }, reduceMotion ? 250 : 620);
           }, remain);
         }).catch(function(){
           clearInterval(iv); clearInterval(anaIv); if(anaOverlay) anaOverlay.classList.remove('show');
