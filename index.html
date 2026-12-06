@@ -275,7 +275,6 @@
   details.fold>summary::after{content:"＋";margin-left:auto;color:var(--muted)}
   details.fold[open]>summary::after{content:"−"}
   .swatch .hex{display:block;font-size:var(--fs-small);color:var(--ink);font-weight:800;letter-spacing:.03em}
-  .diagNote{display:block;color:var(--muted);font-size:var(--fs-small);margin-top:2px;font-weight:500;line-height:1.5}
   .scoreNote{font-size:var(--fs-small);color:var(--muted);margin-top:8px;line-height:1.65}
   .cautionLine{margin:12px 0 0;font-size:var(--fs-small);opacity:.95}
   .runner{display:none;margin-top:14px}
@@ -453,7 +452,6 @@
   .rpage .swatch span{line-height:1.2}
   /* page 4 (evidence): the long per-metric notes are hidden so the six
      metric cards fit; plain-language values stay visible */
-  .rpage .diagNote{display:none}
   .rpage .diag b{font-size:var(--fs-body)}
   .helpInner{max-height:92dvh;overflow-y:auto}
   @media (max-height:720px){
@@ -621,14 +619,14 @@
           <div><b id="skinHex" style="font-size:var(--fs-h3)">—</b><p style="margin:2px 0 0;color:var(--muted);font-size:var(--fs-small)" id="skinNote">写真から抽出した平均の肌色です</p></div>
         </div>
         <div class="diagGrid">
-          <div class="diag"><span>黄み ⇄ 青み</span><b id="diagTone">—</b><div class="bar toneBar"><i id="barTone"></i></div><small class="diagNote">肌の色みの向きの目安（マーカーが右ほど黄み寄り）</small></div>
-          <div class="diag"><span>明るさ</span><b id="diagLight">—</b><div class="bar"><i id="barLight" style="width:50%"></i></div><small class="diagNote" id="noteLight">L*は明るさの指標です（0=暗い〜100=明るい）</small></div>
-          <div class="diag"><span>鮮やかさ</span><b id="diagSat">—</b><div class="bar"><i id="barSat" style="width:50%"></i></div><small class="diagNote" id="noteSat">C*は色の鮮明さの指標です（大きいほど鮮やか／小さいほどくすみ寄り）</small></div>
+          <div class="diag"><span>黄み ⇄ 青み</span><b id="diagTone">—</b><div class="bar toneBar"><i id="barTone"></i></div></div>
+          <div class="diag"><span>明るさ</span><b id="diagLight">—</b><div class="bar"><i id="barLight" style="width:50%"></i></div></div>
+          <div class="diag"><span>鮮やかさ</span><b id="diagSat">—</b><div class="bar"><i id="barSat" style="width:50%"></i></div></div>
         </div>
         <div class="diagGrid">
-          <div class="diag"><span>血色感（赤み）</span><b id="diagRed">—</b><div class="bar"><i id="barRed" style="width:50%"></i></div><small class="diagNote" id="noteRed">a*は赤⇄緑の指標です（大きいほど赤みが強い）</small></div>
-          <div class="diag"><span>部位ごとの均一さ</span><b id="diagEven">—</b><div class="bar"><i id="barEven" style="width:50%"></i></div><small class="diagNote" id="noteEven">額・頬・あごなど部位間の色のばらつきから算出</small></div>
-          <div class="diag"><span>照明の色かぶり</span><b id="diagCast">—</b><div class="bar"><i id="barCast" style="width:0%"></i></div><small class="diagNote" id="noteCast">撮影時の照明による色の偏りの量。補正してから測定しています</small></div>
+          <div class="diag"><span>血色感（赤み）</span><b id="diagRed">—</b><div class="bar"><i id="barRed" style="width:50%"></i></div></div>
+          <div class="diag"><span>部位ごとの均一さ</span><b id="diagEven">—</b><div class="bar"><i id="barEven" style="width:50%"></i></div></div>
+          <div class="diag"><span>照明の色かぶり</span><b id="diagCast">—</b><div class="bar"><i id="barCast" style="width:0%"></i></div></div>
         </div>
         <div class="confHead"><span class="confTitle">判定の手ごたえスコア</span><b id="confVal">—</b><span id="confLabel" style="font-size:var(--fs-small);color:var(--muted)"></span></div>
         <div class="confBar"><i id="confBar" style="width:0%"></i></div>
@@ -638,10 +636,8 @@
     </section>
     <section class="rpage" data-title="詳細">
     <div class="card">
-      <h2 class="pageTitle">4シーズンへの近さ・写真の品質</h2>
       <div>
         <h3 style="margin-top:0">4シーズンへの近さ</h3>
-        <p class="scoreNote" style="margin-top:0">各タイプへの「近さ」の配分です。</p>
         <div class="seasonBars" id="seasonBars"></div>
         <div class="borderNote" id="borderNote"></div>
         <h3 style="margin-top:16px">写真の品質チェック</h3>
@@ -879,7 +875,7 @@
     var dots=document.getElementById('rDots');
     if(dots){ Array.prototype.forEach.call(dots.children,function(d,j){ d.classList.toggle('active', j===rIdx); }); }
     var lbl=document.getElementById('rPageLabel');
-    if(lbl) lbl.textContent=(rpageEls[rIdx].getAttribute('data-title')||'')+' '+(rIdx+1)+'/'+rpageEls.length;
+    if(lbl) lbl.textContent=(rIdx+1)+'/'+rpageEls.length;
     var pv=document.getElementById('rPrev'), nx=document.getElementById('rNext');
     if(pv) pv.disabled=(rIdx===0);
     if(nx) nx.disabled=(rIdx===rpageEls.length-1);
@@ -1789,26 +1785,21 @@
     document.getElementById('diagTone').textContent=res.warm>=50?'イエベ寄り':'ブルベ寄り';
     document.getElementById('barTone').style.left=res.warm+'%';
     var Lpct=Math.round(res.L);
-    document.getElementById('diagLight').textContent='L* '+Lpct;
-    document.getElementById('noteLight').textContent=(Lpct>64?'明るめ':(Lpct<52?'深め':'ふつう'))+'。L*は明るさの指標です（0=暗い〜100=明るい）';
+    document.getElementById('diagLight').textContent='L* '+Lpct+'（'+(Lpct>64?'明るめ':(Lpct<52?'深め':'ふつう'))+'）';
     document.getElementById('barLight').style.width=clamp(Lpct,0,100)+'%';
     var C=Math.sqrt(res.a*res.a+res.b*res.b);
     var satPct=Math.round(clamp(C/40*100,0,100));
-    document.getElementById('diagSat').textContent='C* '+Math.round(C);
-    document.getElementById('noteSat').textContent=(C>=24?'鮮やか':(C<=15?'穏やか':'ふつう'))+'。C*は色の鮮明さの指標です（大きいほど鮮やか／小さいほどくすみ寄り）';
+    document.getElementById('diagSat').textContent='C* '+Math.round(C)+'（'+(C>=24?'鮮やか':(C<=15?'穏やか':'ふつう'))+'）';
     document.getElementById('barSat').style.width=satPct+'%';
     // extra measured indicators (detail fold only)
     var redPct=clamp(Math.round(res.a/30*100),0,100);
-    document.getElementById('diagRed').textContent='a* '+Math.round(res.a);
-    document.getElementById('noteRed').textContent=(res.a>=19?'赤み強め':(res.a<=12?'赤み控えめ':'赤みふつう'))+'。a*は赤⇄緑の指標です（大きいほど赤みが強い）';
+    document.getElementById('diagRed').textContent='a* '+Math.round(res.a)+'（'+(res.a>=19?'赤み強め':(res.a<=12?'赤み控えめ':'赤みふつう'))+'）';
     document.getElementById('barRed').style.width=redPct+'%';
     var uni=Math.round(clamp(100-((res.spreadB||0)*6+(res.spreadL||0)*1.5),5,100));
-    document.getElementById('diagEven').textContent=uni+' / 100';
-    document.getElementById('noteEven').textContent=(uni>=70?'均一':(uni>=45?'ややばらつき':'ばらつき大きめ'))+'。額・頬・あごなど部位間の色のばらつきから算出';
+    document.getElementById('diagEven').textContent=uni+' / 100（'+(uni>=70?'均一':(uni>=45?'ややばらつき':'ばらつき大きめ'))+'）';
     document.getElementById('barEven').style.width=uni+'%';
     var castPct=Math.round((res.cast||0)*100);
-    document.getElementById('diagCast').textContent='約'+castPct+'%を補正';
-    document.getElementById('noteCast').textContent=(castPct<=5?'ほぼなし':(castPct<=15?'やや色かぶり':'色かぶり強め'))+'。撮影時の照明による色の偏りの量。補正してから測定しています';
+    document.getElementById('diagCast').textContent='約'+castPct+'%を補正（'+(castPct<=5?'ほぼなし':(castPct<=15?'やや色かぶり':'色かぶり強め'))+'）';
     document.getElementById('barCast').style.width=clamp(castPct/30*100,0,100)+'%';
     // plain-language reasons (max 3, from measured values only)
     var reasons=[];
