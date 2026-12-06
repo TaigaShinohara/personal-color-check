@@ -127,10 +127,6 @@
   .previewBox img{width:100%;height:380px;object-fit:cover;object-position:center 30%;display:block}
   .face-guide{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
   .face-guide span{width:44%;aspect-ratio:.78;border:2px dashed rgba(255,255,255,.95);border-radius:50%;box-shadow:0 0 0 999px rgba(0,0,0,.12);transition:opacity .25s}
-  .scan{position:absolute;left:0;right:0;height:56px;top:-70px;background:linear-gradient(180deg,transparent,rgba(255,255,255,.75),transparent);display:none}
-  .scanning .scan{display:block;animation:scan 1.15s linear infinite}
-  @keyframes scan{to{transform:translateY(480px)}}
-  @media (prefers-reduced-motion: reduce){.scanning .scan{animation:none;top:40%;opacity:.5}}
   .fileMeta{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-top:10px;font-size:var(--fs-small);color:var(--muted);flex-wrap:wrap}
   .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
   .btn{appearance:none;border:0;cursor:pointer;border-radius:999px;padding:0 20px;font-weight:800;font-size:var(--fs-body);display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;white-space:nowrap;writing-mode:horizontal-tb;transition:transform .14s ease,opacity .15s ease,background-color .15s ease,border-color .15s ease}
@@ -219,10 +215,6 @@
   .avoid{display:flex;gap:8px;flex-wrap:wrap}
   .avoid button.avoidChip,.avoid span{width:38px;height:38px;min-height:38px;border-radius:50%;border:2px solid var(--line);position:relative;padding:0;cursor:pointer;appearance:none;background:none}
   .avoid button.avoidChip::after,.avoid span::after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:2px;background:var(--avoid-line);transform:rotate(45deg);pointer-events:none}
-  .progress{display:none;align-items:center;gap:10px;margin-top:14px;font-size:var(--fs-small);font-weight:700;color:var(--muted)}
-  .progress.show{display:flex}
-  .spinner{width:18px;height:18px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--ink);animation:spin .7s linear infinite;flex:0 0 18px}
-  @keyframes spin{to{transform:rotate(360deg)}}
   .note{font-size:var(--fs-small);color:var(--muted);line-height:1.7;margin-top:16px;border-top:1px dashed var(--line);padding-top:12px}
   .hiddenCanvas{display:none}
   /* Camera */
@@ -528,13 +520,12 @@
           <div id="emptyState">
             <div class="upload-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 16V4m0 0l-4 4m4-4l4 4"/><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg></div>
             <b>顔写真</b>
-            <p>下のボタンから撮るか、アルバムから選んでください。ドラッグ＆ドロップでも追加できます。</p>
+            <p>撮るか、アルバムから選んでください。</p>
           </div>
           <div id="previewWrap">
             <div class="previewBox" id="previewBox">
               <img id="previewImg" alt="アップロードした顔写真のプレビュー">
               <div class="face-guide"><span></span></div>
-              <div class="scan"></div>
             </div>
             <div class="fileMeta"><span id="fileName">—</span><span>楕円に顔を合わせてください</span></div>
           </div>
@@ -574,7 +565,6 @@
       <div class="thumbs" id="thumbs" aria-label="選択中の写真一覧"></div>
       <div id="errorBox"></div>
 
-      <div class="progress" id="progress"><span class="spinner"></span><span id="progressText">肌の色を読み取っています…</span></div>
 
       <div class="photoActions">
         <button class="btn btn-primary" id="analyzeBtn" disabled>この写真で判定する →</button>
@@ -754,9 +744,6 @@
       <li>髪で顔が隠れず、額と頬が見えている写真を選ぶ</li>
     </ul>
 
-    <h3>根拠の見方</h3>
-    <p>結果のすぐ下に、判定の理由を3点まで平易な言葉で表示します。数値と見方は、結果画面の「くわしい根拠」にまとめてあります。</p>
-
     <h3>写真とプライバシー</h3>
     <p>写真は端末の中だけで処理され、外に送られることはありません。サーバーへの送信や保存は行いません。結果を画像で保存・共有する場合も、生成は端末内で行われます。</p>
 
@@ -892,8 +879,6 @@
   var cameraBtn=document.getElementById('cameraBtn');
   var pickBtn=document.getElementById('pickBtn');
   var thumbsEl=document.getElementById('thumbs');
-  var progress=document.getElementById('progress');
-  var progressText=document.getElementById('progressText');
   var result=document.getElementById('result');
   var heroEl=document.querySelector('.hero');
   var mainEl=document.querySelector('.main');
@@ -2023,20 +2008,15 @@
     stopCamera();
     isAnalyzing=true;
     analyzeBtn.disabled=true;
-    previewBox.classList.add('scanning');
-    progress.classList.add('show');
     anaShowStage(0);
     if(anaOverlay) anaOverlay.classList.add('show');
     var anaIv=setInterval(function(){ anaShowStage(Math.min(2,anaStage+1)); },850);
     pccBuzz('0,15');
-    var steps=['顔の位置を検出しています…','額・両頬・あごの肌を部位別に測っています…','照明の色かぶりを補正しています…','Lab色空間で4シーズンへの近さを計算しています…'];
-    var si=0; progressText.textContent=steps[0];
-    var iv=setInterval(function(){ si=(si+1)%steps.length; progressText.textContent=steps[si]; },260);
     var reduceMotion=window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     var minWait=reduceMotion ? 1800 : 2550;
     var t0=Date.now();
 
-    // Yield one animation frame so the scanning bar and spinner visibly paint before heavy canvas pixel work
+    // Yield one animation frame so the cut-in paints before heavy canvas pixel work
     requestAnimationFrame(function(){
       requestAnimationFrame(function(){
         var jobs=photos.map(function(p){
@@ -2046,10 +2026,8 @@
           var elapsed=Date.now()-t0;
           var remain=Math.max(0, minWait-elapsed);
           setTimeout(function(){
-            clearInterval(iv); clearInterval(anaIv);
+            clearInterval(anaIv);
             isAnalyzing=false;
-            previewBox.classList.remove('scanning');
-            progress.classList.remove('show');
             analyzeBtn.disabled=false;
             var ok=out.filter(Boolean);
             if(!ok.length){
@@ -2065,10 +2043,8 @@
             }, reduceMotion ? 250 : 620);
           }, remain);
         }).catch(function(){
-          clearInterval(iv); clearInterval(anaIv); if(anaOverlay) anaOverlay.classList.remove('show');
+          clearInterval(anaIv); if(anaOverlay) anaOverlay.classList.remove('show');
           isAnalyzing=false;
-          previewBox.classList.remove('scanning');
-          progress.classList.remove('show');
           analyzeBtn.disabled=false;
           showError('解析中に問題が起きました。別の写真でお試しください。');
           errorBox.scrollIntoView({behavior:'smooth',block:'center'});
