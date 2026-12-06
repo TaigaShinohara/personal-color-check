@@ -627,15 +627,6 @@
       <div class="runner card" id="runnerUp"></div>
       <div class="compareNote" id="compareNote"></div>
     </details>
-    <div class="resultActions pageActions">
-      <button class="btn btn-ghost btn-small" id="replaceBtn">写真を入れ替える</button>
-      <button class="btn btn-ghost btn-small" id="addMoreBtn">写真を追加する</button>
-    </div>
-    <div class="resultActions saveActions">
-      <button class="btn btn-save" id="saveImgBtn" style="flex:1 1 100%">結果を画像で保存</button>
-      <button class="btn btn-ghost" id="shareBtn" style="min-height:48px">共有する</button>
-      <button class="btn btn-ghost" id="copyTextBtn" style="min-height:48px">テキストでコピー</button>
-    </div>
     </section>
     <section class="rpage" data-title="似合う色">
     <div class="card">
@@ -659,12 +650,18 @@
     </section>
     <section class="rpage" data-title="アドバイス">
     <div class="card foldCard" id="adviceFold">
-      <h2 class="pageTitle">メイク・ファッション・苦手な色</h2>
+      <h2 class="pageTitle">メイク・ファッション</h2>
       <div class="cols" style="margin-top:4px">
         <div class="mini"><h4>メイク</h4><ul id="makeupList"></ul></div>
         <div class="mini"><h4>ファッション・小物</h4><ul id="fashionList"></ul></div>
-        <div class="mini"><h4>苦手になりやすい色</h4><div class="avoid" id="avoidList"></div><p style="font-size:var(--fs-small);color:var(--muted);margin:8px 0 0" id="avoidText"></p></div>
       </div>
+    </div>
+    </section>
+    <section class="rpage" data-title="苦手な色">
+    <div class="card">
+      <h2 class="pageTitle">苦手になりやすい色</h2>
+      <div class="avoid" id="avoidList"></div>
+      <p style="font-size:var(--fs-small);color:var(--muted);margin:12px 0 0;line-height:1.7" id="avoidText"></p>
     </div>
     </section>
     <section class="rpage" data-title="根拠">
@@ -686,6 +683,12 @@
           <div class="diag"><span>部位ごとの均一さ</span><b id="diagEven">—</b><div class="bar"><i id="barEven" style="width:50%"></i></div></div>
           <div class="diag"><span>照明の色かぶり</span><b id="diagCast">—</b><div class="bar"><i id="barCast" style="width:0%"></i></div></div>
         </div>
+      </div>
+    </div>
+    </section>
+    <section class="rpage" data-title="スコアと近さ">
+    <div class="card">
+      <div>
         <div class="confWrap">
           <div class="confRing" role="img" aria-label="判定の手ごたえスコア">
             <svg viewBox="0 0 72 72" aria-hidden="true"><circle class="ringBg" cx="36" cy="36" r="30"/><circle class="ringFg" id="confRingFg" cx="36" cy="36" r="30"/></svg>
@@ -697,18 +700,25 @@
             <p class="scoreNote">「正解である確率」ではなく、写真の状態と測定のばらつきから見た、今回の判定の安定度を表す相対指標です。</p>
           </div>
         </div>
+        <h3 style="margin-top:20px">4シーズンへの近さ</h3>
+        <div class="seasonBars" id="seasonBars"></div>
+        <div class="borderNote" id="borderNote"></div>
       </div>
     </div>
     </section>
-    <section class="rpage" data-title="詳細">
+    <section class="rpage" data-title="写真と保存">
     <div class="card">
-      <div>
-        <h3 style="margin-top:0">4シーズンへの近さ</h3>
-        <div class="seasonBars" id="seasonBars"></div>
-        <div class="borderNote" id="borderNote"></div>
-        <h3 style="margin-top:16px">写真の品質チェック</h3>
-        <ul class="quality" id="qualityList"></ul>
-      </div>
+      <h2 class="pageTitle">写真の品質チェック</h2>
+      <ul class="quality" id="qualityList"></ul>
+    </div>
+    <div class="resultActions pageActions">
+      <button class="btn btn-ghost btn-small" id="replaceBtn">写真を入れ替える</button>
+      <button class="btn btn-ghost btn-small" id="addMoreBtn">写真を追加する</button>
+    </div>
+    <div class="resultActions saveActions">
+      <button class="btn btn-save" id="saveImgBtn" style="flex:1 1 100%">結果を画像で保存</button>
+      <button class="btn btn-ghost" id="shareBtn" style="min-height:48px">共有する</button>
+      <button class="btn btn-ghost" id="copyTextBtn" style="min-height:48px">テキストでコピー</button>
     </div>
     </section>
     </div>
