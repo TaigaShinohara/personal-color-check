@@ -191,7 +191,7 @@
   .bar i{display:block;height:100%;border-radius:999px;background:var(--ink);transition:width .35s ease}
   .bar.toneBar{height:10px;background:linear-gradient(90deg,var(--cool) 0%,var(--surface2) 50%,var(--warm) 100%);position:relative;overflow:visible}
   .bar.toneBar i{position:absolute;top:50%;left:50%;width:16px;height:16px;border-radius:50%;background:var(--surface);border:3px solid var(--ink);transform:translate(-50%,-50%);box-shadow:0 2px 8px rgba(0,0,0,.2);transition:left .35s ease}
-  .palette{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+  .palette{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
   .swatch{border-radius:14px;overflow:hidden;border:2px solid var(--line);background:var(--surface);cursor:pointer;text-align:left;font:inherit;width:100%;padding:0;transition:transform .15s ease,border-color .15s ease,box-shadow .15s ease}
   .swatch:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(0,0,0,.08)}
   .swatch.active{border-color:var(--ink);box-shadow:0 6px 18px rgba(0,0,0,.12)}
@@ -274,7 +274,7 @@
   details.fold>summary::-webkit-details-marker{display:none}
   details.fold>summary::after{content:"＋";margin-left:auto;color:var(--muted)}
   details.fold[open]>summary::after{content:"−"}
-  .swatch .hex{display:block;font-size:var(--fs-small);color:var(--ink);font-weight:800;letter-spacing:.03em}
+  .swatch .hex{display:block;font-size:var(--fs-small);color:var(--ink);font-weight:800;letter-spacing:0}
   .scoreNote{font-size:var(--fs-small);color:var(--muted);margin-top:8px;line-height:1.65}
   .cautionLine{margin:12px 0 0;font-size:var(--fs-small);opacity:.95}
   .runner{display:none;margin-top:14px}
@@ -408,10 +408,10 @@
   .resultHead{margin:4px 0 8px}
   .staleBanner{margin-bottom:10px}
   .rpages{flex:1;min-height:0;position:relative;overflow:hidden}
-  .rpage{display:none;height:100%;min-height:0;flex-direction:column;overflow:hidden}
+  .rpage{display:none;height:100%;min-height:0;flex-direction:column;overflow-y:auto;overflow-x:hidden}
   .rpage.active{display:flex;animation:obFade .25s ease}
   .rpage>*+*{margin-top:10px}
-  .rpage>.card{flex:1;min-height:0;display:flex;flex-direction:column;padding:16px;overflow:hidden}
+  .rpage>.card{flex:1 0 auto;display:flex;flex-direction:column;padding:16px;overflow:visible}
   .pageTitle{font-family:"M PLUS Rounded 1c",sans-serif;font-size:var(--fs-h3);margin:0 0 8px;line-height:1.4}
   .resultHero{min-height:0;padding:18px;flex:0 0 auto}
   .resultHero h2{font-size:clamp(30px,8.4vw,40px)}
@@ -419,8 +419,9 @@
   .reasons{margin-top:10px}
   .pageActions{margin-top:auto;padding-top:10px}
   .pageActions .btn{flex:1 1 0}
-  .rpage .palette{grid-template-columns:repeat(4,1fr);gap:8px;flex:1;align-content:space-evenly}
+  .rpage .palette{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;flex:1;align-content:space-evenly}
   .rpage .swatch i{height:38px}
+  .rpage .swatch{min-width:0}
   .rpage .swatch span{padding:5px 6px;line-height:1.25}
   .rpage .drapeBox{padding:10px 12px;margin-bottom:10px;flex-wrap:nowrap}
   .rpage .drapeStage{width:84px;height:84px;flex:0 0 84px;padding:10px}
@@ -429,7 +430,7 @@
   .rpage .mini{padding-top:8px}
   .rpage .mini ul{font-size:var(--fs-small);line-height:1.6}
   .rpage .mini li{margin:2px 0}
-  .rpage .diagGrid{gap:8px;margin-top:10px}
+  .rpage .diagGrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
   .rpage .diag{padding:9px}
   .rpage .skinChip{width:56px;height:56px;flex-basis:56px}
   .rpage .confHead{margin-top:12px;padding-top:10px}
@@ -443,17 +444,31 @@
   .rdot{width:8px;height:8px;min-height:8px;border-radius:50%;background:var(--line);border:0;padding:0;cursor:pointer;appearance:none}
   .rdot.active{background:var(--ink);width:22px;border-radius:99px}
   #rPageLabel{font-size:var(--fs-small);font-weight:800;color:var(--muted);margin-left:8px;white-space:nowrap}
-  .rpage .sub{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-bottom:10px}
-  .rpage .drapeBox + .sub{-webkit-line-clamp:1}
+  .rpage .sub{margin-bottom:10px}
   .rpage .drapeBox{gap:10px}
-  .rpage .drapeQuick{flex-wrap:nowrap;overflow-x:auto;max-width:100%;padding-bottom:2px}
-  .rpage .drapePill{flex:0 0 auto}
   .rpage .swatch i{height:30px}
   .rpage .swatch span{line-height:1.2}
-  /* page 4 (evidence): the long per-metric notes are hidden so the six
-     metric cards fit; plain-language values stay visible */
-  .rpage .diag b{font-size:var(--fs-body)}
+  .rpage .diag b{font-size:var(--fs-small)}
   .helpInner{max-height:92dvh;overflow-y:auto}
+  /* Analyzing cut-in (v1.8.4): flowing multi-colour gradient, scan icon, 3-stage text */
+  #analyzeOverlay{position:fixed;inset:0;z-index:95;display:none;align-items:center;justify-content:center;flex-direction:column;gap:22px;color:#fff;text-align:center;padding:24px;background:linear-gradient(120deg,#c2703e,#b85c38,#8a8b4a,#5b7a9e,#7b6ba8,#c2703e);background-size:300% 300%;animation:anaFlow 6s ease infinite}
+  #analyzeOverlay.show{display:flex}
+  @keyframes anaFlow{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+  .anaIcon{position:relative;width:132px;height:132px}
+  .anaIcon svg{width:100%;height:100%;display:block}
+  .anaScan{position:absolute;left:14%;right:14%;height:3px;border-radius:99px;background:rgba(255,255,255,.95);box-shadow:0 0 14px rgba(255,255,255,.9);animation:anaSweep 1.15s ease-in-out infinite alternate}
+  @keyframes anaSweep{from{top:16%}to{top:82%}}
+  .anaPulse{animation:anaPulse 1.6s ease-in-out infinite;transform-origin:center}
+  @keyframes anaPulse{0%,100%{opacity:.55}50%{opacity:1}}
+  #anaText{font-size:var(--fs-h3);font-weight:800;letter-spacing:.04em;min-height:1.6em;text-shadow:0 1px 10px rgba(0,0,0,.25)}
+  .anaDots{display:flex;gap:8px;justify-content:center;margin-top:10px}
+  .anaDots i{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.35)}
+  .anaDots i.on{background:#fff}
+  @media (prefers-reduced-motion: reduce){
+    #analyzeOverlay{animation:none}
+    .anaScan{animation:none;top:50%}
+    .anaPulse{animation:none}
+  }
   @media (max-height:720px){
     .resultHero{padding:14px}
     .resultHero h2{font-size:28px}
@@ -657,6 +672,27 @@
       <button type="button" class="btn btn-ghost btn-small" id="rNext">次へ →</button>
     </nav>
   </section>
+</div>
+
+<!-- Analyzing cut-in (v1.8.4) -->
+<div id="analyzeOverlay" role="status" aria-label="分析しています">
+  <div class="anaIcon" aria-hidden="true">
+    <svg viewBox="0 0 120 120" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round">
+      <path d="M14 34 V20 a6 6 0 0 1 6-6 h14"/>
+      <path d="M86 14 h14 a6 6 0 0 1 6 6 v14"/>
+      <path d="M106 86 v14 a6 6 0 0 1-6 6 H86"/>
+      <path d="M34 106 H20 a6 6 0 0 1-6-6 V86"/>
+      <g class="anaPulse">
+        <circle cx="60" cy="50" r="15"/>
+        <path d="M32 96 c4-14 15-21 28-21 s24 7 28 21"/>
+      </g>
+    </svg>
+    <div class="anaScan"></div>
+  </div>
+  <div>
+    <div id="anaText">肌の色を分析しています</div>
+    <div class="anaDots" aria-hidden="true"><i class="on"></i><i></i><i></i></div>
+  </div>
 </div>
 
 <!-- Help -->
@@ -1921,6 +1957,15 @@
     showResultView(true);
   }
 
+  var anaOverlay=document.getElementById('analyzeOverlay');
+  var anaText=document.getElementById('anaText');
+  var anaStage=0;
+  var ANA_STAGES=['肌の色を分析しています','照明の色かぶりを補正しています','似合う色を詳しく調べています'];
+  function anaShowStage(i){
+    anaStage=i;
+    if(anaText) anaText.textContent=ANA_STAGES[i];
+    if(anaOverlay){ var ds=anaOverlay.querySelectorAll('.anaDots i'); Array.prototype.forEach.call(ds,function(d,j){ d.classList.toggle('on', j<=i); }); }
+  }
   analyzeBtn.addEventListener('click',function(){
     if(!photos.length || isAnalyzing) return;
     hideError();
@@ -1929,11 +1974,14 @@
     analyzeBtn.disabled=true;
     previewBox.classList.add('scanning');
     progress.classList.add('show');
+    anaShowStage(0);
+    if(anaOverlay) anaOverlay.classList.add('show');
+    var anaIv=setInterval(function(){ anaShowStage(Math.min(2,anaStage+1)); },700);
     var steps=['顔の位置を検出しています…','額・両頬・あごの肌を部位別に測っています…','照明の色かぶりを補正しています…','Lab色空間で4シーズンへの近さを計算しています…'];
     var si=0; progressText.textContent=steps[0];
     var iv=setInterval(function(){ si=(si+1)%steps.length; progressText.textContent=steps[si]; },260);
     var reduceMotion=window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    var minWait=reduceMotion ? 80 : 480;
+    var minWait=reduceMotion ? 1500 : 2100;
     var t0=Date.now();
 
     // Yield one animation frame so the scanning bar and spinner visibly paint before heavy canvas pixel work
@@ -1946,7 +1994,7 @@
           var elapsed=Date.now()-t0;
           var remain=Math.max(0, minWait-elapsed);
           setTimeout(function(){
-            clearInterval(iv);
+            clearInterval(iv); clearInterval(anaIv); if(anaOverlay) anaOverlay.classList.remove('show');
             isAnalyzing=false;
             previewBox.classList.remove('scanning');
             progress.classList.remove('show');
@@ -1960,7 +2008,7 @@
             render(aggregate(ok));
           }, remain);
         }).catch(function(){
-          clearInterval(iv);
+          clearInterval(iv); clearInterval(anaIv); if(anaOverlay) anaOverlay.classList.remove('show');
           isAnalyzing=false;
           previewBox.classList.remove('scanning');
           progress.classList.remove('show');
