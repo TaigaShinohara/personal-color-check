@@ -370,6 +370,89 @@
     @keyframes obFadeShort{from{opacity:0}to{opacity:1}}
     .obChoice.picked,.obPop{animation:none}
   }
+
+  /* ===== App shell: no-scroll smartphone layout (v1.8.0) =====
+     The whole app lives in one viewport. The photo screen flexes to fit,
+     and the result is split into pages switched by the pager / swipe. */
+  html,body{height:100%}
+  body{overflow:hidden}
+  .wrap{height:100dvh;max-width:600px;margin:0 auto;padding:0 14px;display:flex;flex-direction:column}
+  .hero{padding:8px 0 0;max-width:none;margin:0;width:100%}
+  .hero h1{font-size:clamp(23px,6.2vw,30px);margin:4px 0 6px;line-height:1.3}
+  .legend{margin-top:6px;gap:8px}
+  .legend div{padding:5px 10px;font-size:var(--fs-small);min-width:0}
+  .legend b{font-size:var(--fs-small)}
+  .main{flex:1;min-height:0;display:flex;flex-direction:column;margin:10px 0 0;max-width:none;width:100%}
+  #uploadCard{flex:1;min-height:0;display:flex;flex-direction:column;padding:16px 16px calc(14px + env(safe-area-inset-bottom));position:relative;overflow:hidden}
+  .drop{flex:1;min-height:0;display:flex}
+  .drop-inner{flex:1;min-height:0;width:100%;padding:12px}
+  .drop.has-photo .drop-inner{padding:8px}
+  #previewWrap.show{display:flex;flex-direction:column;height:100%;min-height:0}
+  .previewBox{flex:1;min-height:0}
+  .previewBox img{height:100%}
+  .fileMeta{margin-top:8px}
+  .upload-icon{width:48px;height:48px;margin-bottom:10px}
+  .entryActions{margin-top:12px}
+  .entryActions .btn{min-height:50px}
+  .photoActions{margin-top:12px;gap:8px}
+  .photoActions .btn-primary{min-height:52px}
+  .thumbs{margin-top:10px}
+  .thumb{width:52px;height:52px;min-height:52px}
+  #sourceMenu.show{position:absolute;left:12px;right:12px;bottom:12px;z-index:6;background:var(--surface);box-shadow:var(--shadow);margin-top:0}
+  #uploadCard.camOpen .drop,#uploadCard.camOpen .entryActions,#uploadCard.camOpen .photoActions,#uploadCard.camOpen .thumbs,#uploadCard.camOpen #viewResultBtn,#uploadCard.camOpen #sourceMenu{display:none}
+  #cameraPanel.show{flex:1;min-height:0;display:flex;flex-direction:column;margin-top:0}
+  .camBox{flex:1;min-height:0}
+  .camBox video{height:100%}
+  /* Result: paged, no scroll */
+  #result{max-width:none;margin:0;width:100%}
+  #result.show{display:flex;flex-direction:column;flex:1;min-height:0}
+  .resultHead{margin:4px 0 8px}
+  .staleBanner{margin-bottom:10px}
+  .rpages{flex:1;min-height:0;position:relative}
+  .rpage{display:none;height:100%;min-height:0;flex-direction:column}
+  .rpage.active{display:flex;animation:obFade .25s ease}
+  .rpage>*+*{margin-top:10px}
+  .rpage>.card{flex:1;min-height:0;display:flex;flex-direction:column;padding:18px}
+  .pageTitle{font-family:"M PLUS Rounded 1c",sans-serif;font-size:var(--fs-h3);margin:0 0 8px;line-height:1.4}
+  .resultHero{min-height:0;padding:18px;flex:0 0 auto}
+  .resultHero h2{font-size:clamp(30px,8.4vw,40px)}
+  .resultHero p{line-height:1.65}
+  .reasons{margin-top:10px}
+  .pageActions{margin-top:auto;padding-top:10px}
+  .pageActions .btn{flex:1 1 0}
+  .rpage .palette{grid-template-columns:repeat(4,1fr);gap:8px;flex:1;align-content:space-evenly}
+  .rpage .swatch i{height:38px}
+  .rpage .swatch span{padding:5px 6px;line-height:1.25}
+  .rpage .drapeBox{padding:10px 12px;margin-bottom:10px;flex-wrap:nowrap}
+  .rpage .drapeStage{width:84px;height:84px;flex:0 0 84px;padding:10px}
+  .rpage .drapeThumbs .thumb{width:36px;height:36px;min-height:36px}
+  .rpage .cols{grid-template-columns:1fr;gap:6px;margin-top:6px}
+  .rpage .mini{padding-top:8px}
+  .rpage .mini ul{font-size:var(--fs-small);line-height:1.6}
+  .rpage .mini li{margin:2px 0}
+  .rpage .diagGrid{gap:8px;margin-top:10px}
+  .rpage .diag{padding:9px}
+  .rpage .skinChip{width:56px;height:56px;flex-basis:56px}
+  .rpage .confHead{margin-top:12px;padding-top:10px}
+  #result .resultActions{margin-top:10px;flex-wrap:nowrap}
+  #result .resultActions .btn{flex:1 1 0 !important;min-height:46px;padding:0 8px;font-size:var(--fs-small)}
+  .rpager{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0 calc(8px + env(safe-area-inset-bottom))}
+  .rpager .btn{min-width:92px}
+  .rpager .btn:disabled{opacity:.35;cursor:default}
+  .rdots{display:flex;align-items:center;gap:6px}
+  #rDots{display:inline-flex;gap:6px}
+  .rdot{width:8px;height:8px;min-height:8px;border-radius:50%;background:var(--line);border:0;padding:0;cursor:pointer;appearance:none}
+  .rdot.active{background:var(--ink);width:22px;border-radius:99px}
+  #rPageLabel{font-size:var(--fs-small);font-weight:800;color:var(--muted);margin-left:8px;white-space:nowrap}
+  .helpInner{max-height:92dvh;overflow-y:auto}
+  @media (max-height:720px){
+    .resultHero{padding:14px}
+    .resultHero h2{font-size:28px}
+    .reasons .check3{gap:6px}
+    .reasons .check3 li{font-size:var(--fs-small)}
+    .rpage .diagNote{display:none}
+    .hero h1{font-size:21px}
+  }
 </style>
 </head>
 <body>
@@ -467,6 +550,8 @@
       <p>写真が変更されています。この結果は前の写真のものです。</p>
       <button type="button" class="btn btn-primary btn-small" id="staleReanalyzeBtn">新しい写真で判定する</button>
     </div>
+    <div class="rpages" id="rpages">
+    <section class="rpage" data-title="結果">
     <div class="resultTop">
       <div class="resultHero" id="resultHero">
         <h2 id="resultTitle">—</h2>
@@ -481,7 +566,13 @@
     </div>
     <div class="runner card" id="runnerUp"></div>
     <div class="compareNote" id="compareNote"></div>
-    <div class="card" style="margin-top:22px">
+    <div class="resultActions pageActions">
+      <button class="btn btn-ghost btn-small" id="replaceBtn">写真を入れ替える</button>
+      <button class="btn btn-ghost btn-small" id="addMoreBtn">写真を追加する</button>
+    </div>
+    </section>
+    <section class="rpage" data-title="似合う色">
+    <div class="card">
       <h2>あなたに似合う色</h2>
       <p class="sub" id="paletteSub">—</p>
       <div class="drapeBox" id="drapeBox" aria-label="顔まわりの色あて試着">
@@ -499,19 +590,21 @@
       <p class="sub" style="margin-top:-4px">タップで顔まわりの色を試着＆HEXコードをコピーできます。</p>
       <div class="palette" id="palette"></div>
     </div>
-
-    <details class="card fold" id="adviceFold" style="margin-top:16px">
-      <summary>メイク・ファッション・苦手な色</summary>
+    </section>
+    <section class="rpage" data-title="アドバイス">
+    <div class="card foldCard" id="adviceFold">
+      <h2 class="pageTitle">メイク・ファッション・苦手な色</h2>
       <div class="cols" style="margin-top:4px">
         <div class="mini"><h4>メイク</h4><ul id="makeupList"></ul></div>
         <div class="mini"><h4>ファッション・小物</h4><ul id="fashionList"></ul></div>
         <div class="mini"><h4>苦手になりやすい色</h4><div class="avoid" id="avoidList"></div><p style="font-size:var(--fs-small);color:var(--muted);margin:8px 0 0" id="avoidText"></p></div>
       </div>
-    </details>
-
-    <details class="card fold evidence" id="evidence">
-      <summary>くわしい根拠（数値・詳細と写真の状態）</summary>
-      <div style="margin-top:14px">
+    </div>
+    </section>
+    <section class="rpage" data-title="根拠">
+    <div class="card foldCard" id="evidence">
+      <h2 class="pageTitle">くわしい根拠</h2>
+      <div>
         <h3>あなたの肌色サンプル</h3>
         <div class="sampleBox">
           <div class="skinChip" id="skinChip"></div>
@@ -530,24 +623,33 @@
         <div class="confHead"><span class="confTitle">判定の手ごたえスコア</span><b id="confVal">—</b><span id="confLabel" style="font-size:var(--fs-small);color:var(--muted)"></span></div>
         <div class="confBar"><i id="confBar" style="width:0%"></i></div>
         <p class="scoreNote">このスコアは「正解である確率」ではありません。写真の状態と測定のばらつきから見た、今回の判定の安定度を表す相対指標です。</p>
-        <h3 style="margin-top:16px">4シーズンへの近さ</h3>
+      </div>
+    </div>
+    </section>
+    <section class="rpage" data-title="詳細">
+    <div class="card">
+      <h2 class="pageTitle">4シーズンへの近さ・写真の品質</h2>
+      <div>
+        <h3 style="margin-top:0">4シーズンへの近さ</h3>
         <p class="scoreNote" style="margin-top:0">各タイプへの「近さ」の配分です。</p>
         <div class="seasonBars" id="seasonBars"></div>
         <div class="borderNote" id="borderNote"></div>
         <h3 style="margin-top:16px">写真の品質チェック</h3>
         <ul class="quality" id="qualityList"></ul>
       </div>
-    </details>
+    </div>
+    </section>
+    </div>
     <div class="resultActions">
       <button class="btn btn-save" id="saveImgBtn" style="flex:1 1 100%">結果を画像で保存</button>
       <button class="btn btn-ghost" id="shareBtn" style="min-height:48px">共有する</button>
       <button class="btn btn-ghost" id="copyTextBtn" style="min-height:48px">テキストでコピー</button>
     </div>
-    <div class="resultActions">
-      <button class="btn btn-ghost btn-small" id="replaceBtn">写真を入れ替える</button>
-      <button class="btn btn-ghost btn-small" id="addMoreBtn">写真を追加する</button>
-    </div>
-
+    <nav class="rpager" aria-label="結果のページ切り替え">
+      <button type="button" class="btn btn-ghost btn-small" id="rPrev">← 前へ</button>
+      <div class="rdots"><span id="rDots"></span><span id="rPageLabel"></span></div>
+      <button type="button" class="btn btn-ghost btn-small" id="rNext">次へ →</button>
+    </nav>
   </section>
 </div>
 
@@ -748,6 +850,44 @@
       viewResultBtn.textContent=isStale()?'前回の結果を見る →（写真が変更されています）':'前回の結果を見る →';
     }
   }
+  /* Result pager (v1.8.0): the result is split into no-scroll pages */
+  var rpageEls=[], rIdx=0;
+  function buildRDots(){
+    var dots=document.getElementById('rDots'); if(!dots) return;
+    dots.innerHTML='';
+    rpageEls.forEach(function(pg,i){
+      var b=document.createElement('button'); b.type='button'; b.className='rdot';
+      b.setAttribute('aria-label',(pg.getAttribute('data-title')||'')+'のページへ');
+      b.addEventListener('click',function(){ showRPage(i); });
+      dots.appendChild(b);
+    });
+  }
+  function showRPage(i){
+    if(!rpageEls.length) return;
+    rIdx=Math.max(0,Math.min(rpageEls.length-1,i));
+    rpageEls.forEach(function(pg,j){ pg.classList.toggle('active', j===rIdx); });
+    var dots=document.getElementById('rDots');
+    if(dots){ Array.prototype.forEach.call(dots.children,function(d,j){ d.classList.toggle('active', j===rIdx); }); }
+    var lbl=document.getElementById('rPageLabel');
+    if(lbl) lbl.textContent=(rpageEls[rIdx].getAttribute('data-title')||'')+' '+(rIdx+1)+'/'+rpageEls.length;
+    var pv=document.getElementById('rPrev'), nx=document.getElementById('rNext');
+    if(pv) pv.disabled=(rIdx===0);
+    if(nx) nx.disabled=(rIdx===rpageEls.length-1);
+  }
+  rpageEls=Array.prototype.slice.call(document.querySelectorAll('.rpage'));
+  buildRDots(); showRPage(0);
+  var rPrevBtn=document.getElementById('rPrev'), rNextBtn=document.getElementById('rNext');
+  if(rPrevBtn) rPrevBtn.addEventListener('click',function(){ showRPage(rIdx-1); });
+  if(rNextBtn) rNextBtn.addEventListener('click',function(){ showRPage(rIdx+1); });
+  var rpSwipeEl=document.getElementById('rpages'), rpSwipeX=null;
+  if(rpSwipeEl){
+    rpSwipeEl.addEventListener('touchstart',function(e){ rpSwipeX=e.changedTouches[0].clientX; },{passive:true});
+    rpSwipeEl.addEventListener('touchend',function(e){
+      if(rpSwipeX===null) return;
+      var dx=e.changedTouches[0].clientX-rpSwipeX; rpSwipeX=null;
+      if(Math.abs(dx)>48) showRPage(rIdx+(dx<0?1:-1));
+    },{passive:true});
+  }
   function showResultView(push){
     if(!hasResult || !photos.length) return;
     if(currentView!=='result') savedPhotoScroll=window.scrollY||0;
@@ -755,6 +895,7 @@
     heroEl.style.display='none';
     mainEl.style.display='none';
     result.classList.add('show');
+    showRPage(0);
     window.scrollTo(0,0);
     var rt=document.getElementById('resultTitle');
     if(rt){ rt.setAttribute('tabindex','-1'); try{ rt.focus({preventScroll:true}); }catch(e){} }
@@ -900,6 +1041,7 @@
     if(camStream){ camStream.getTracks().forEach(function(t){ try{ t.stop(); }catch(e){} }); camStream=null; }
     if(camVideo) camVideo.srcObject=null;
     if(cameraPanel) cameraPanel.classList.remove('show');
+    var ucStop=document.getElementById('uploadCard'); if(ucStop) ucStop.classList.remove('camOpen');
   }
 
   function startCamera(mode){
@@ -929,6 +1071,7 @@
       camVideo.srcObject=stream;
       camBox.classList.toggle('mirror', camFacing==='user');
       cameraPanel.classList.add('show');
+      var ucOpen=document.getElementById('uploadCard'); if(ucOpen) ucOpen.classList.add('camOpen');
       cameraPanel.scrollIntoView({behavior:'smooth',block:'center'});
       var p=camVideo.play(); if(p&&p.catch) p.catch(function(){});
     }
