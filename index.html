@@ -376,7 +376,7 @@
      and the result is split into pages switched by the pager / swipe. */
   html,body{height:100%}
   body{overflow:hidden}
-  .wrap{height:100dvh;max-width:600px;margin:0 auto;padding:0 14px;display:flex;flex-direction:column}
+  .wrap{height:100dvh;max-width:600px;margin:0 auto;padding:calc(4px + env(safe-area-inset-top)) 14px 0;display:flex;flex-direction:column}
   .hero{padding:8px 0 0;max-width:none;margin:0;width:100%}
   .hero h1{font-size:clamp(23px,6.2vw,30px);margin:4px 0 6px;line-height:1.3}
   .legend{margin-top:6px;gap:8px}
@@ -408,11 +408,11 @@
   #result.show{display:flex;flex-direction:column;flex:1;min-height:0}
   .resultHead{margin:4px 0 8px}
   .staleBanner{margin-bottom:10px}
-  .rpages{flex:1;min-height:0;position:relative}
-  .rpage{display:none;height:100%;min-height:0;flex-direction:column}
+  .rpages{flex:1;min-height:0;position:relative;overflow:hidden}
+  .rpage{display:none;height:100%;min-height:0;flex-direction:column;overflow:hidden}
   .rpage.active{display:flex;animation:obFade .25s ease}
   .rpage>*+*{margin-top:10px}
-  .rpage>.card{flex:1;min-height:0;display:flex;flex-direction:column;padding:18px}
+  .rpage>.card{flex:1;min-height:0;display:flex;flex-direction:column;padding:16px;overflow:hidden}
   .pageTitle{font-family:"M PLUS Rounded 1c",sans-serif;font-size:var(--fs-h3);margin:0 0 8px;line-height:1.4}
   .resultHero{min-height:0;padding:18px;flex:0 0 auto}
   .resultHero h2{font-size:clamp(30px,8.4vw,40px)}
@@ -444,13 +444,23 @@
   .rdot{width:8px;height:8px;min-height:8px;border-radius:50%;background:var(--line);border:0;padding:0;cursor:pointer;appearance:none}
   .rdot.active{background:var(--ink);width:22px;border-radius:99px}
   #rPageLabel{font-size:var(--fs-small);font-weight:800;color:var(--muted);margin-left:8px;white-space:nowrap}
+  .rpage .sub{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-bottom:10px}
+  .rpage .drapeBox + .sub{-webkit-line-clamp:1}
+  .rpage .drapeBox{gap:10px}
+  .rpage .drapeQuick{flex-wrap:nowrap;overflow-x:auto;max-width:100%;padding-bottom:2px}
+  .rpage .drapePill{flex:0 0 auto}
+  .rpage .swatch i{height:30px}
+  .rpage .swatch span{line-height:1.2}
+  /* page 4 (evidence): the long per-metric notes are hidden so the six
+     metric cards fit; plain-language values stay visible */
+  .rpage .diagNote{display:none}
+  .rpage .diag b{font-size:var(--fs-body)}
   .helpInner{max-height:92dvh;overflow-y:auto}
   @media (max-height:720px){
     .resultHero{padding:14px}
     .resultHero h2{font-size:28px}
     .reasons .check3{gap:6px}
     .reasons .check3 li{font-size:var(--fs-small)}
-    .rpage .diagNote{display:none}
     .hero h1{font-size:21px}
   }
 </style>
