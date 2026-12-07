@@ -801,6 +801,16 @@
     <h3>注意</h3>
     <p>本診断は目安です。照明や写真の状態で結果は変わります。プロの対面診断の代わりにはなりません。結果が僅差の場合は、もう一つの候補もあわせて表示します。</p>
 
+    <h3>端末AIの解説（アプリ版のみ）</h3>
+    <p>対応端末では、端末内のAI（Gemini Nano）が測定値をもとに「くわしい解説」を自動で書きます。状態の確認とモデルの準備はここからだけ行えます。</p>
+    <p id="aiDiagStatus" style="font-weight:700">状態：未確認</p>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin:10px 0">
+      <button type="button" class="btn btn-ghost btn-small" id="aiDiagCheckBtn">状態を確認</button>
+      <button type="button" class="btn btn-ghost btn-small" id="aiDiagPrepBtn">モデルを準備</button>
+      <button type="button" class="btn btn-ghost btn-small" id="aiDiagTryBtn">生成を試す</button>
+    </div>
+    <p id="aiDiagDetail" class="scoreNote" style="white-space:pre-wrap;word-break:break-word"></p>
+
     <div style="margin-top:24px">
       <button type="button" class="btn btn-primary" id="replayObBtn" style="width:100%">はじめの案内をもう一度見る</button>
     </div>
@@ -2231,16 +2241,24 @@
     }
     if(res.eyeLab) lines.push('瞳の色: '+eyeCategory(res.eyeLab));
     var prompt='あなたはパーソナルカラー診断の解説者です。次の測定結果だけをもとに、なぜこのタイプになったのかを、日本語で2〜3文、合計160字以内で、平易に説明してください。数値と専門用語は書かないこと。\n'+lines.join('\n');
-    nativeCall('mlNanoStatus',[]).then(function(st){
-      if(!st) return;
-      if(st.status==='downloadable'){ try{ PccBridge.mlNanoDownload(); }catch(e){} return; }
-      if(st.status!=='available') return;
+    var gen=resultPhotoVersion;
+    function alive(){ return hasResult && resultPhotoVersion===gen; }
+    function explain(){
       return nativeCall('mlNanoExplain',[prompt]).then(function(r){
-        if(r && r.ok && r.text && fold){
+        if(r && r.ok && r.text && fold && alive()){
           document.getElementById('aiExplainText').textContent=r.text;
           fold.style.display='';
         }
       });
+    }
+    nativeCall('mlNanoStatus',[]).then(function(st){
+      if(!alive()) return;
+      if(st && st.status==='available') return explain();
+      if(st && (st.status==='downloadable' || st.status==='downloading')) return;
+      // Probe: some devices fail the status check yet generate fine
+      // (measured on Pixel 10 Pro) — try one real generation before
+      // giving up. Model download never starts from here.
+      return explain();
     }).catch(function(){});
   }
 
@@ -2605,6 +2623,46 @@
   });
 
   /* Help dialog (native <dialog>: focus trap, Esc, backdrop handled by browser) */
+  /* ----- on-device AI diagnostics (help screen, app only) ----- */
+  (function(){
+    var statusEl=document.getElementById('aiDiagStatus');
+    var detailEl=document.getElementById('aiDiagDetail');
+    if(!statusEl) return;
+    var hasBridge=!!(window.PccBridge && PccBridge.mlNanoStatus);
+    var LABELS={available:'使えます',downloadable:'モデルの準備が必要です',downloading:'モデルを準備中です',unavailable:'この端末では使えません'};
+    function setStatus(text){ statusEl.textContent='状態：'+text; }
+    function setDetail(text){ detailEl.textContent=text||''; }
+    if(!hasBridge) setStatus('アプリ版でのみ使えます');
+    document.getElementById('aiDiagCheckBtn').addEventListener('click',function(){
+      if(!hasBridge){ setStatus('アプリ版でのみ使えます'); return; }
+      setStatus('確認中…'); setDetail('');
+      nativeCall('mlNanoStatus',[]).then(function(st){
+        if(!st){ setStatus('確認できませんでした'); return; }
+        setStatus(LABELS[st.status]||st.status);
+        setDetail(st.lastError?('直近のエラー：'+st.lastError):'');
+      });
+    });
+    document.getElementById('aiDiagPrepBtn').addEventListener('click',function(){
+      if(!hasBridge){ setStatus('アプリ版でのみ使えます'); return; }
+      setStatus('モデルを準備しています…（数分かかることがあります）'); setDetail('');
+      nativeCall('mlNanoDownload',[]).then(function(r){
+        return nativeCall('mlNanoStatus',[]).then(function(st){
+          if(st) setStatus(LABELS[st.status]||st.status);
+          var err=(r && r.lastError)||(st && st.lastError)||'';
+          setDetail(err?('直近のエラー：'+err):'準備が終わりました');
+        });
+      });
+    });
+    document.getElementById('aiDiagTryBtn').addEventListener('click',function(){
+      if(!hasBridge){ setStatus('アプリ版でのみ使えます'); return; }
+      setDetail('生成中…');
+      nativeCall('mlNanoExplain',['あなたはパーソナルカラー診断の解説者です。タイプがブルベ夏だった理由を、日本語で2文、合計80字以内で平易に説明してください。数値と専門用語は書かないこと。']).then(function(r){
+        if(r && r.ok && r.text){ setDetail('生成できました：\n'+r.text); }
+        else setDetail('生成できませんでした'+((r && r.lastError)?('（'+r.lastError+'）'):''));
+      });
+    });
+  })();
+
   var helpDialog=document.getElementById('helpDialog');
   function closeHelp(){
     if(helpDialog.close) helpDialog.close();
