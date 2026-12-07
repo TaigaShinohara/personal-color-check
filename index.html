@@ -1496,12 +1496,12 @@
     var v=null; try{ v=JSON.parse(json); }catch(e){}
     p(v);
   };
-  function nativeCall(method,args){
+  function nativeCall(method,args,timeoutMs){
     return new Promise(function(resolve){
       if(!(window.PccBridge && PccBridge[method])){ resolve(null); return; }
       var id='r'+(++__pccSeq);
       __pccPending[id]=resolve;
-      setTimeout(function(){ if(__pccPending[id]){ delete __pccPending[id]; resolve(null); } },25000);
+      setTimeout(function(){ if(__pccPending[id]){ delete __pccPending[id]; resolve(null); } },timeoutMs||25000);
       try{ PccBridge[method].apply(null,[id].concat(args)); }
       catch(e){ delete __pccPending[id]; resolve(null); }
     });
@@ -2244,7 +2244,7 @@
     var gen=resultPhotoVersion;
     function alive(){ return hasResult && resultPhotoVersion===gen; }
     function explain(){
-      return nativeCall('mlNanoExplain',[prompt]).then(function(r){
+      return nativeCall('mlNanoExplain',[prompt],32000).then(function(r){
         if(r && r.ok && r.text && fold && alive()){
           document.getElementById('aiExplainText').textContent=r.text;
           fold.style.display='';
@@ -2655,10 +2655,20 @@
     });
     document.getElementById('aiDiagTryBtn').addEventListener('click',function(){
       if(!hasBridge){ setStatus('アプリ版でのみ使えます'); return; }
-      setDetail('生成中…');
-      nativeCall('mlNanoExplain',['あなたはパーソナルカラー診断の解説者です。タイプがブルベ夏だった理由を、日本語で2文、合計80字以内で平易に説明してください。数値と専門用語は書かないこと。']).then(function(r){
-        if(r && r.ok && r.text){ setDetail('生成できました：\n'+r.text); }
-        else setDetail('生成できませんでした'+((r && r.lastError)?('（'+r.lastError+'）'):''));
+      setDetail('状態を確認しています…');
+      nativeCall('mlNanoStatus',[],10000).then(function(st){
+        if(st && (st.status==='downloadable' || st.status==='downloading')){
+          setStatus(LABELS[st.status]);
+          setDetail('先に［モデルを準備］を押してください（数分かかることがあります）');
+          return;
+        }
+        if(st) setStatus(LABELS[st.status]||st.status);
+        setDetail('生成中…（最大で30秒ほどかかります）');
+        return nativeCall('mlNanoExplain',['あなたはパーソナルカラー診断の解説者です。タイプがブルベ夏だった理由を、日本語で2文、合計80字以内で平易に説明してください。数値と専門用語は書かないこと。'],32000).then(function(r){
+          if(r && r.ok && r.text){ setDetail('生成できました：\n'+r.text); }
+          else if(r){ setDetail('生成できませんでした'+(r.lastError?('（'+r.lastError+'）'):'')); }
+          else setDetail('生成できませんでした（応答が返りませんでした。端末AI側で止まっている可能性があります）');
+        });
       });
     });
   })();
