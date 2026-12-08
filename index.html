@@ -660,15 +660,21 @@
       <h2 class="pageTitle">メイク・ファッション</h2>
       <div class="cols" style="margin-top:4px">
         <div class="mini"><h4>メイク</h4><ul id="makeupList"></ul></div>
-        <div class="mini"><h4>ファッション・小物</h4><ul id="fashionList"></ul></div>
       </div>
+      <details class="foldSec" id="fashionFold">
+        <summary>ファッション・小物</summary>
+        <div class="mini"><ul id="fashionList"></ul></div>
+      </details>
     </div>
     </section>
     <section class="rpage" data-title="苦手な色">
     <div class="card">
       <h2 class="pageTitle">苦手になりやすい色</h2>
       <div class="avoid" id="avoidList"></div>
-      <p style="font-size:var(--fs-small);color:var(--muted);margin:12px 0 0;line-height:1.7" id="avoidText"></p>
+      <details class="foldSec" id="avoidFold">
+        <summary>気をつけるポイント</summary>
+        <p style="font-size:var(--fs-small);color:var(--muted);margin:8px 0 0;line-height:1.7" id="avoidText"></p>
+      </details>
     </div>
     </section>
     <section class="rpage" data-title="根拠">
@@ -685,17 +691,20 @@
           <div class="diag"><span>明るさ</span><b id="diagLight">—</b><div class="bar"><i id="barLight" style="width:50%"></i></div></div>
           <div class="diag"><span>鮮やかさ</span><b id="diagSat">—</b><div class="bar"><i id="barSat" style="width:50%"></i></div></div>
         </div>
-        <div class="diagGrid">
-          <div class="diag"><span>血色感（赤み）</span><b id="diagRed">—</b><div class="bar"><i id="barRed" style="width:50%"></i></div></div>
-          <div class="diag"><span>部位ごとの均一さ</span><b id="diagEven">—</b><div class="bar"><i id="barEven" style="width:50%"></i></div></div>
-          <div class="diag"><span>照明の色かぶり</span><b id="diagCast">—</b><div class="bar"><i id="barCast" style="width:0%"></i></div></div>
-        </div>
-        <div class="diagGrid">
-          <div class="diag"><span>髪色（参考）</span><b id="diagHair">—</b><div class="bar"><i id="barHair" style="width:0%"></i></div></div>
-          <div class="diag"><span>瞳の色（参考）</span><b id="diagEye">—</b><div class="bar"><i id="barEye" style="width:0%"></i></div></div>
-          <div class="diag"><span>肌と髪の明るさの差</span><b id="diagContrast">—</b><div class="bar"><i id="barContrast" style="width:0%"></i></div></div>
-        </div>
-        <p class="scoreNote">髪色・瞳の色は参考表示です。判定は肌の測定を中心に行います。</p>
+        <details class="foldSec" id="moreDiagFold">
+          <summary>もっとくわしい測定</summary>
+          <div class="diagGrid">
+            <div class="diag"><span>血色感（赤み）</span><b id="diagRed">—</b><div class="bar"><i id="barRed" style="width:50%"></i></div></div>
+            <div class="diag"><span>部位ごとの均一さ</span><b id="diagEven">—</b><div class="bar"><i id="barEven" style="width:50%"></i></div></div>
+            <div class="diag"><span>照明の色かぶり</span><b id="diagCast">—</b><div class="bar"><i id="barCast" style="width:0%"></i></div></div>
+          </div>
+          <div class="diagGrid">
+            <div class="diag"><span>髪色（参考）</span><b id="diagHair">—</b><div class="bar"><i id="barHair" style="width:0%"></i></div></div>
+            <div class="diag"><span>瞳の色（参考）</span><b id="diagEye">—</b><div class="bar"><i id="barEye" style="width:0%"></i></div></div>
+            <div class="diag"><span>肌と髪の明るさの差</span><b id="diagContrast">—</b><div class="bar"><i id="barContrast" style="width:0%"></i></div></div>
+          </div>
+          <p class="scoreNote">髪色・瞳の色は参考表示です。判定は肌の測定を中心に行います。</p>
+        </details>
       </div>
     </div>
     </section>
@@ -719,10 +728,20 @@
       </div>
     </div>
     </section>
+    <section class="rpage" data-title="AIアドバイス">
+    <div class="card">
+      <h2 class="pageTitle">端末AIのアドバイス</h2>
+      <p id="aiAdviceText" style="margin:0;line-height:1.9;white-space:pre-line">考え中です…</p>
+      <p class="scoreNote">端末AI（Gemini Nano）が、測定した数値をもとに作るアドバイスです。対応していない端末では表示されません。</p>
+    </div>
+    </section>
     <section class="rpage" data-title="写真と保存">
     <div class="card">
-      <h2 class="pageTitle">写真の品質チェック</h2>
-      <ul class="quality" id="qualityList"></ul>
+      <h2 class="pageTitle">写真と保存</h2>
+      <details class="foldSec" id="qualityFold">
+        <summary>写真の品質チェック</summary>
+        <ul class="quality" id="qualityList"></ul>
+      </details>
     </div>
     <div class="resultActions pageActions">
       <button class="btn btn-ghost btn-small" id="replaceBtn">写真を入れ替える</button>
@@ -2220,6 +2239,7 @@
     syncPhotoUI();
     showResultView(true);
     scheduleAiExplain(res);
+    scheduleAiAdvice(res);
   }
 
   /* Stage 2 (v1.9.0): on-device Nano writes a fuller explanation from the
@@ -2259,6 +2279,49 @@
       // (measured on Pixel 10 Pro) — try one real generation before
       // giving up. Model download never starts from here.
       return explain();
+    }).catch(function(){});
+  }
+
+  function scheduleAiAdvice(res){
+    var el=document.getElementById('aiAdviceText');
+    if(!el) return;
+    if(!(window.PccBridge && PccBridge.mlNanoStatus)){
+      el.textContent='アプリ版でのみ使えます。';
+      return;
+    }
+    el.textContent='考え中です…';
+    var t=TYPES[res.typeKey];
+    var tone=res.warm>=57?'黄み寄り':(res.warm<=43?'青み寄り':'黄みと青みは中間くらい');
+    var light=res.L>64?'明るめ':(res.L<52?'深め':'ふつう');
+    var C=Math.sqrt(res.a*res.a+res.b*res.b);
+    var sat=C>=24?'鮮やか':(C<=15?'穏やか':'ふつう');
+    var lines=['タイプ: '+t.title,'黄み・青み: '+tone,'肌の明るさ: '+light,'色の鮮やかさ: '+sat];
+    if(res.hairLab){
+      lines.push('髪色: '+hairCategory(res.hairLab));
+      var dL2=Math.abs(res.L-res.hairLab.L);
+      lines.push('肌と髪の明るさの差: '+(dL2>=36?'大きい':(dL2>=20?'ふつう':'小さい')));
+    }
+    if(res.eyeLab) lines.push('瞳の色: '+eyeCategory(res.eyeLab));
+    var prompt='あなたはパーソナルカラーのアドバイザーです。次の測定結果だけをもとに、この人に似合う色の使い方・メイク・ファッションの具体的なアドバイスを、日本語で3つ、各1文で書いてください。各行は「・」で始め、合計240字以内にすること。数値と専門用語は書かないこと。\n'+lines.join('\n');
+    var gen=resultPhotoVersion;
+    function alive(){ return hasResult && resultPhotoVersion===gen; }
+    function generate(){
+      return nativeCall('mlNanoExplain',[prompt],32000).then(function(r){
+        if(!alive()) return;
+        if(r && r.ok && r.text){ el.textContent=r.text; }
+        else el.textContent='今回はアドバイスを作れませんでした。';
+      });
+    }
+    nativeCall('mlNanoStatus',[]).then(function(st){
+      if(!alive()) return;
+      if(st && st.status==='available') return generate();
+      if(st && (st.status==='downloadable' || st.status==='downloading')){
+        el.textContent='モデルの準備が必要です。ヘルプの「端末AIの解説」から準備できます。';
+        return;
+      }
+      // Probe, same policy as the explanation: a failed status check
+      // does not prove generation is impossible on this device.
+      return generate();
     }).catch(function(){});
   }
 
