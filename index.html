@@ -2631,43 +2631,74 @@
     var hasBridge=!!(window.PccBridge && PccBridge.mlNanoStatus);
     var LABELS={available:'使えます',downloadable:'モデルの準備が必要です',downloading:'モデルを準備中です',unavailable:'この端末では使えません'};
     function setStatus(text){ statusEl.textContent='状態：'+text; }
-    function setDetail(text){ detailEl.textContent=text||''; }
+    var logLines=[];
+    function logReset(){ logLines=[]; detailEl.textContent=''; }
+    function log(msg){ logLines.push(msg); detailEl.textContent=logLines.join('\n'); }
+    function secs(t0){ return (Math.round((Date.now()-t0)/100)/10)+'秒'; }
     if(!hasBridge) setStatus('アプリ版でのみ使えます');
+
+    // Step 0 for every action: a bare bridge round-trip (no ML involved).
+    // If even this does not come back, the fault is in the app<->page
+    // bridge itself, not in AICore.
+    function pingStep(){
+      var t0=Date.now();
+      log('① アプリとの橋を確認中…');
+      return nativeCall('mlPing',[],6000).then(function(r){
+        if(r && r.pong){ log('① 橋はOK（'+secs(t0)+'）'); return true; }
+        log('① 橋から応答なし（6秒）— アプリ側との受け渡しで止まっています');
+        return false;
+      });
+    }
+    function statusStep(){
+      var t0=Date.now();
+      log('② 端末AIの状態を確認中…');
+      return nativeCall('mlNanoStatus',[],10000).then(function(st){
+        if(!st){ log('② 状態確認の応答なし（10秒）'); return null; }
+        log('② 状態：'+(LABELS[st.status]||st.status)+'（'+secs(t0)+'）');
+        if(st.lastError) log('　直近のエラー：'+st.lastError);
+        setStatus(LABELS[st.status]||st.status);
+        return st;
+      });
+    }
+    var TRY_PROMPT='あなたはパーソナルカラー診断の解説者です。タイプがブルベ夏だった理由を、日本語で2文、合計80字以内で平易に説明してください。数値と専門用語は書かないこと。';
+
     document.getElementById('aiDiagCheckBtn').addEventListener('click',function(){
       if(!hasBridge){ setStatus('アプリ版でのみ使えます'); return; }
-      setStatus('確認中…'); setDetail('');
-      nativeCall('mlNanoStatus',[]).then(function(st){
-        if(!st){ setStatus('確認できませんでした'); return; }
-        setStatus(LABELS[st.status]||st.status);
-        setDetail(st.lastError?('直近のエラー：'+st.lastError):'');
-      });
+      setStatus('確認中…'); logReset();
+      pingStep().then(function(ok){ if(ok) return statusStep(); });
     });
     document.getElementById('aiDiagPrepBtn').addEventListener('click',function(){
       if(!hasBridge){ setStatus('アプリ版でのみ使えます'); return; }
-      setStatus('モデルを準備しています…（数分かかることがあります）'); setDetail('');
-      nativeCall('mlNanoDownload',[]).then(function(r){
-        return nativeCall('mlNanoStatus',[]).then(function(st){
-          if(st) setStatus(LABELS[st.status]||st.status);
-          var err=(r && r.lastError)||(st && st.lastError)||'';
-          setDetail(err?('直近のエラー：'+err):'準備が終わりました');
+      logReset();
+      pingStep().then(function(ok){
+        if(!ok) return;
+        var t0=Date.now();
+        log('モデルを準備中…（数分かかることがあります）');
+        return nativeCall('mlNanoDownload',[],190000).then(function(r){
+          if(!r){ log('準備の応答なし（190秒）'); return; }
+          log('準備の応答あり（'+secs(t0)+'）'+(r.lastError?('／エラー：'+r.lastError):''));
+          return statusStep();
         });
       });
     });
     document.getElementById('aiDiagTryBtn').addEventListener('click',function(){
       if(!hasBridge){ setStatus('アプリ版でのみ使えます'); return; }
-      setDetail('状態を確認しています…');
-      nativeCall('mlNanoStatus',[],10000).then(function(st){
+      logReset();
+      pingStep().then(function(ok){
+        if(!ok) return 'STOP';
+        return statusStep();
+      }).then(function(st){
+        if(st==='STOP') return;
         if(st && (st.status==='downloadable' || st.status==='downloading')){
-          setStatus(LABELS[st.status]);
-          setDetail('先に［モデルを準備］を押してください（数分かかることがあります）');
+          log('先に［モデルを準備］を押してください');
           return;
         }
-        if(st) setStatus(LABELS[st.status]||st.status);
-        setDetail('生成中…（最大で30秒ほどかかります）');
-        return nativeCall('mlNanoExplain',['あなたはパーソナルカラー診断の解説者です。タイプがブルベ夏だった理由を、日本語で2文、合計80字以内で平易に説明してください。数値と専門用語は書かないこと。'],32000).then(function(r){
-          if(r && r.ok && r.text){ setDetail('生成できました：\n'+r.text); }
-          else if(r){ setDetail('生成できませんでした'+(r.lastError?('（'+r.lastError+'）'):'')); }
-          else setDetail('生成できませんでした（応答が返りませんでした。端末AI側で止まっている可能性があります）');
+        var t0=Date.now();
+        log('③ 生成中…（最大30秒ほど）');
+        return nativeCall('mlNanoExplain',[TRY_PROMPT],32000).then(function(r){
+          if(r && r.ok && r.text){ log('③ 生成できました（'+secs(t0)+'）：\n'+r.text); }
+          else if(r){ log('③ 生成できませんでした（'+secs(t0)+'）'+(r.lastError?('：'+r.lastError):'')); }
+          else log('③ 生成の応答なし（32秒）— 端末AI側で止まっている可能性があります');
         });
       });
     });
