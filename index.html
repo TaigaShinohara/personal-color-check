@@ -4,930 +4,479 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="light dark" />
-<meta name="theme-color" content="#FFFBF6" media="(prefers-color-scheme: light)" />
-<meta name="theme-color" content="#171310" media="(prefers-color-scheme: dark)" />
-<meta name="description" content="顔写真1枚から、パーソナルカラーのイエベ（春・秋）／ブルベ（夏・冬）をブラウザ内だけで判定。照明補正・Lab色空間測定・根拠表示・似合う色ドレープ試着に対応。" />
+<meta name="theme-color" content="#D9DADB" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#303234" media="(prefers-color-scheme: dark)" />
+<meta name="description" content="顔写真1枚から、パーソナルカラーのイエベ（春・秋）／ブルベ（夏・冬）をブラウザ内だけで判定。照明補正・Lab色空間測定・理由の表示と、似合う色を顔にあてる機能に対応。" />
 <meta property="og:title" content="ブルベ・イエベ判定アプリ — Personal Color Check" />
-<meta property="og:description" content="顔写真からイエベ／ブルベと4シーズンを端末内で測定・判定。根拠と似合う色パレット、顔まわりの色あて試着まで。" />
+<meta property="og:description" content="顔写真からイエベ／ブルベと4シーズンを端末内で測定・判定。似合う色を、自分の顔にあてて確かめられます。" />
 <meta property="og:type" content="website" />
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23FFFBF6' stroke='%23EADDD0' stroke-width='4'/%3E%3Cpath d='M32 6a26 26 0 0 1 26 26H32V6z' fill='%23E87A4A'/%3E%3Cpath d='M58 32a26 26 0 0 1-26 26V32h26z' fill='%23C48AA6'/%3E%3Cpath d='M32 58A26 26 0 0 1 6 32h26v26z' fill='%23A65A2E'/%3E%3Cpath d='M6 32A26 26 0 0 1 32 6v26H6z' fill='%235B7A9E'/%3E%3Ccircle cx='32' cy='32' r='11' fill='%23FFFBF6'/%3E%3C/svg%3E" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23D9DADB'/%3E%3Cellipse cx='32' cy='25' rx='11' ry='14' fill='%23ECC6B9'/%3E%3Cpath d='M0 44C10 40 16 34 19 28C23 46 41 46 45 28C48 34 54 40 64 44V50a14 14 0 0 1-14 14H14A14 14 0 0 1 0 50Z' fill='%23304FFE'/%3E%3C/svg%3E" />
 <title>ブルベ・イエベ判定アプリ</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
 <style>
+  /* 値の意味と理由は docs/ART_DIRECTION.md。色は布と色見本だけが持ち、それ以外は無彩色。 */
   :root{
-    --bg:#FFFBF6;
-    --surface:#FFFFFF;
-    --surface2:#FFF8F1;
-    --ink:#221C18;
-    --muted:#7A6E64;
-    --line:#EADDD0;
-    --warm:#C2703E;
-    --warm-bg:#FDEEE2;
-    --cool:#5B7A9E;
-    --cool-bg:#EAF0F7;
-    --error-bg:#FDECEC;
-    --error-line:#F0B4B4;
-    --error-ink:#8A2B2B;
-    --drop-line:#D8BFA6;
-    --bar-idle:#D9CFC4;
-    --avoid-line:#D64545;
-    --shadow:0 18px 40px rgba(90,55,20,.10);
-    --radius:20px;
-    /* Type scale (minimal review S7): display / h2 / h3 / body / small + numeric specials */
-    --fs-display:clamp(34px,6vw,56px);
-    --fs-h2:clamp(24px,5.6vw,32px);
-    --fs-h3:19px;
+    --wall:#D9DADB;
+    --cloth:#FAFAFA;
+    --ink:#1B1B1C;
+    --sub:#4B4E51;
+    --line:#C3C6C9;
+    --field:#ECEDEE;
+    --error-bg:#FBE9E9;
+    --error-ink:#8A2020;
+    --fs-type:44px;
+    --fs-h1:26px;
+    --fs-h2:18px;
     --fs-body:16px;
-    --fs-small:13px;
-    --fs-num:26px;
-    --fs-badge:52px;
-    /* Decorative palette (minimal review S8): the 4 season types' colors,
-       declared once and reused by onboarding dots / tiles / confetti / swatches */
-    --ob-c-spring1:#E9A13B;
-    --ob-c-spring2:#E87A4A;
-    --ob-c-spring3:#D95D7A;
-    --ob-c-summer1:#7A9AB8;
-    --ob-c-summer2:#8A7FB8;
-    --ob-c-summer3:#C48AA6;
-    --ob-c-autumn1:#8A5A2B;
-    --ob-c-autumn2:#A65A2E;
-    --ob-c-autumn3:#6B7A3A;
-    --ob-c-winter1:#1F3A5F;
-    --ob-c-winter2:#5B2A6B;
-    --ob-c-winter3:#111827;
-    --ob-c-lip:#E87A7A;
-    --ob-c-metal:#D9A441;
-    --ob-c-unknown:#B9AFA6;
-    --ob-c-peach:#FFB59E;
-    --ob-c-canary:#FFD23F;
-    --ob-c-mint:#7ED3B2;
-    --ob-c-turquoise:#4ECDC4;
-    --ob-c-coral:#FF6B81;
-    --grad-spring:linear-gradient(135deg,var(--ob-c-spring1),var(--ob-c-spring2) 55%,var(--ob-c-spring3));
-    --grad-summer:linear-gradient(135deg,var(--ob-c-summer1),var(--ob-c-summer2) 55%,var(--ob-c-summer3));
-    --grad-autumn:linear-gradient(135deg,var(--ob-c-autumn1),var(--ob-c-autumn2) 50%,var(--ob-c-autumn3));
-    --grad-winter:linear-gradient(135deg,var(--ob-c-winter1),var(--ob-c-winter2) 55%,var(--ob-c-winter3));
+    --fs-small:15px;
+    --r:16px;
+    --move:.42s cubic-bezier(.22,.8,.3,1);
   }
   @media (prefers-color-scheme: dark){
     :root{
-      --bg:#171310;
-      --surface:#221D19;
-      --surface2:#29221D;
-      --ink:#F5EDE6;
-      --muted:#D3C6B8;
-      --line:#3A332D;
-      --warm:#E39A6B;
-      --warm-bg:#3A2718;
-      --cool:#9AB6D6;
-      --cool-bg:#1E2E42;
-      --error-bg:#3A2020;
-      --error-line:#5A3030;
-      --error-ink:#F0B4B4;
-      --drop-line:#6B5A48;
-      --bar-idle:#554A40;
-      --avoid-line:#E86A6A;
-      --shadow:0 18px 40px rgba(0,0,0,.35);
+      --wall:#303234;
+      --cloth:#1A1B1C;
+      --ink:#F3F3F4;
+      --sub:#BFC2C5;
+      --line:#54585B;
+      --field:#2A2C2E;
+      --error-bg:#432020;
+      --error-ink:#FFC9C9;
     }
   }
   *{box-sizing:border-box}
-  html{scroll-behavior:smooth}
-  body{margin:0;background:var(--bg);color:var(--ink);font-family:"M PLUS Rounded 1c",system-ui,-apple-system,sans-serif;font-size:var(--fs-body);line-height:1.8;-webkit-font-smoothing:antialiased}
-  button,[role="button"]{min-height:44px}
-  button:focus-visible,[role="button"]:focus-visible,summary:focus-visible{outline:3px solid var(--warm);outline-offset:2px}
-  a{color:inherit}
-  .wrap{max-width:1080px;margin:0 auto;padding:0 18px 64px}
-  /* Hero */
-  .hero{padding:26px 0 2px;max-width:780px;margin:0 auto}
-  h1{font-family:"M PLUS Rounded 1c",sans-serif;font-size:var(--fs-display);line-height:1.15;margin:14px 0 12px;font-weight:800;letter-spacing:.02em}
-  h1 .warm{color:var(--warm)} h1 .cool{color:var(--cool)}
-  .lead{font-size:var(--fs-body);line-height:1.75;color:var(--ink);max-width:560px;margin:0}
-  .lead strong{color:var(--ink)}
-  .privacyLine{font-size:var(--fs-small);color:var(--muted);margin:8px 0 0;line-height:1.6}
-  /* Main grid */
-  .main{display:block;max-width:780px;margin:28px auto 0}
-  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:24px 22px;box-shadow:var(--shadow)}
-  .card h2{font-family:"M PLUS Rounded 1c",sans-serif;font-size:var(--fs-h2);margin:0 0 8px;line-height:1.35}
-  .card h3{font-size:var(--fs-body);letter-spacing:.06em;margin:0 0 10px}
-  .sub{color:var(--muted);font-size:var(--fs-body);line-height:1.75;margin:0 0 16px}
-  /* Upload */
-  .drop{border:1.8px dashed var(--drop-line);border-radius:18px;background:var(--surface2);padding:8px;transition:border-color .2s,background-color .2s,transform .2s}
-  #errorBox{display:none;margin-top:12px;background:var(--error-bg);border:1px solid var(--error-line);color:var(--error-ink);border-radius:12px;padding:12px 14px;font-size:var(--fs-small);font-weight:700;line-height:1.6}
-  .drop.drag{border-color:var(--warm);background:var(--warm-bg);transform:scale(.995)}
-  .drop-inner{border-radius:14px;min-height:210px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:22px 18px;position:relative;overflow:hidden}
-  .drop.has-photo .drop-inner{padding:10px;min-height:auto}
-  .upload-icon{width:62px;height:62px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;margin-bottom:14px;transition:transform .2s}
-  .upload-icon svg{width:28px;height:28px}
-  .drop b{font-size:var(--fs-h3)}
-  .drop p{color:var(--muted);font-size:var(--fs-body);margin:6px 0 0;max-width:360px}
-  #previewWrap{display:none;width:100%}
-  #previewWrap.show{display:block}
-  .previewBox{position:relative;border-radius:14px;overflow:hidden;background:#000}
-  .previewBox img{width:100%;height:380px;object-fit:cover;object-position:center 30%;display:block}
-  .face-guide{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
-  .face-guide span{width:44%;aspect-ratio:.78;border:2px dashed rgba(255,255,255,.95);border-radius:50%;box-shadow:0 0 0 999px rgba(0,0,0,.12);transition:opacity .25s}
-  .fileMeta{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-top:10px;font-size:var(--fs-small);color:var(--muted);flex-wrap:wrap}
-  .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
-  .btn{appearance:none;border:0;cursor:pointer;border-radius:999px;padding:0 20px;font-weight:800;font-size:var(--fs-body);display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;white-space:nowrap;writing-mode:horizontal-tb;transition:transform .14s ease,opacity .15s ease,background-color .15s ease,border-color .15s ease}
-  .btn:active:not(:disabled){transform:scale(.98)}
-  /* Photo-present actions: primary full-width, secondary side by side — never a narrow vertical strip */
-  .photoActions{display:flex;flex-direction:column;gap:10px;margin-top:18px}
-  .photoActions .btn-primary{width:100%;min-height:56px;font-size:var(--fs-body)}
-  .subActions{display:flex;gap:10px}
-  .subActions .btn{flex:1 1 0;min-height:50px;padding:0 10px}
-  .entryActions{display:flex;gap:10px;margin-top:14px}
-  .entryActions .btn{flex:1 1 0;min-height:54px;padding:0 10px}
-  .btn-primary{background:var(--ink);color:var(--bg);flex:1;min-height:52px}
-  .btn-primary:hover:not(:disabled){opacity:.9}
-  .btn-primary:disabled{opacity:.42;cursor:not-allowed}
-  .btn-ghost{background:transparent;color:var(--ink);border:1px solid var(--line);min-height:52px;padding:0 16px}
-  .btn-ghost:hover:not(:disabled){background:var(--surface2);border-color:var(--drop-line)}
-  .btn-small{min-height:40px;font-size:var(--fs-small);padding:0 14px}
-  #sourceMenu{display:none;margin-top:12px;border:1.5px solid var(--line);border-radius:14px;padding:14px;background:var(--surface2)}
-  #sourceMenu.show{display:block}
-  #sourceMenu .smTitle{font-weight:800;font-size:var(--fs-body)}
-  #sourceMenu .smWarn{color:var(--warm);font-size:var(--fs-small);font-weight:700;line-height:1.6;margin:6px 0 0}
-  #sourceMenu .actions{margin-top:12px}
-  .btn-pulse{animation:btnPulse 1.6s ease}
-  @keyframes btnPulse{0%,100%{box-shadow:0 0 0 0 rgba(0,0,0,0)}25%{box-shadow:0 0 0 7px var(--warm-bg)}60%{box-shadow:0 0 0 3px var(--warm-bg)}}
-  @media (prefers-reduced-motion: reduce){.btn-pulse{animation:none}}
-  .limitNote{font-size:var(--fs-small);color:var(--muted)}
-  .replaceRow{text-align:center}
-  .btn-textlink{background:none;border:none;color:var(--muted);text-decoration:underline;font-size:var(--fs-small);min-height:44px;cursor:pointer;padding:0 10px}
-  /* Steps */
-  .steps{display:grid;gap:12px}
-  .step{display:flex;gap:12px;padding:13px 0;border-bottom:1px solid var(--line)}
-  .step:last-child{border-bottom:0}
-  .num{flex:0 0 36px;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;font-family:"M PLUS Rounded 1c",sans-serif;font-weight:800}
-  .step b{font-size:var(--fs-body)} .step p{margin:2px 0 0;color:var(--muted);font-size:var(--fs-small);line-height:1.6}
-  .tips{list-style:none;padding:0;margin:0;display:grid;gap:9px}
-  .tips li{display:flex;gap:10px;font-size:var(--fs-body);line-height:1.7}
-  .tips li::before{content:"✓";flex:0 0 20px;width:20px;height:20px;margin-top:2px;border-radius:50%;background:var(--warm-bg);color:var(--warm);display:grid;place-items:center;font-size:var(--fs-small);font-weight:700}
-  /* Result */
-  #result{display:none;max-width:780px;margin:18px auto 0}
-  #result.show{display:block;animation:obFade .35s ease}
-  .resultTop{display:block}
-  .resultHero{border-radius:20px;padding:24px;color:white;position:relative;overflow:hidden;min-height:260px;display:flex;flex-direction:column;justify-content:flex-end;box-shadow:var(--shadow)}
-  .resultHero::after{content:"";position:absolute;inset:0;background:radial-gradient(600px 260px at 85% 0%,rgba(255,255,255,.35),transparent 60%)}
-  .resultHero > *{position:relative;z-index:1}
-  .resultHero h2{font-family:"M PLUS Rounded 1c",sans-serif;font-size:var(--fs-display);line-height:1.12;margin:8px 0 6px;color:white}
-  .resultHero p{margin:0;opacity:.97;font-size:var(--fs-body);line-height:1.75;max-width:560px}
-  .type-spring{background:var(--grad-spring)}
-  .type-summer{background:var(--grad-summer)}
-  .type-autumn{background:var(--grad-autumn)}
-  .type-winter{background:var(--grad-winter)}
-  .sampleBox{display:flex;gap:12px;align-items:center}
-  .skinChip{width:72px;height:72px;border-radius:16px;border:3px solid white;box-shadow:0 8px 20px rgba(0,0,0,.15);flex:0 0 72px}
-  .diagGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
-  .diag{background:var(--surface2);border:1px solid var(--line);border-radius:14px;padding:12px}
-  .diag span{font-size:var(--fs-small);font-weight:800;letter-spacing:.06em;color:var(--muted)}
-  .diag b{display:block;font-size:var(--fs-body);margin-top:2px}
-  .bar{height:7px;background:var(--line);border-radius:999px;overflow:hidden;margin-top:8px}
-  .bar i{display:block;height:100%;border-radius:999px;background:var(--ink);transition:width .35s ease}
-  .bar.toneBar{height:10px;background:linear-gradient(90deg,var(--cool) 0%,var(--surface2) 50%,var(--warm) 100%);position:relative;overflow:visible}
-  .bar.toneBar i{position:absolute;top:50%;left:50%;width:16px;height:16px;border-radius:50%;background:var(--surface);border:3px solid var(--ink);transform:translate(-50%,-50%);box-shadow:0 2px 8px rgba(0,0,0,.2);transition:left .35s ease}
-  .palette{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
-  .swatch{border-radius:14px;overflow:hidden;border:2px solid var(--line);background:var(--surface);cursor:pointer;text-align:left;font:inherit;width:100%;padding:0;transition:transform .15s ease,border-color .15s ease,box-shadow .15s ease}
-  .swatch:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(0,0,0,.08)}
-  .swatch.active{border-color:var(--ink);box-shadow:0 6px 18px rgba(0,0,0,.12)}
-  .swatch i{display:block;height:56px}
-  .swatch span{display:block;padding:7px 8px;font-size:var(--fs-small);font-weight:700;line-height:1.3}
-  .swatch small{display:block;color:var(--muted);font-weight:500;font-size:var(--fs-small)}
-  /* Virtual Draping Preview */
-  .drapeBox{display:flex;align-items:center;gap:16px;background:var(--surface2);border:1px solid var(--line);border-radius:18px;padding:14px 16px;margin-bottom:16px;flex-wrap:wrap}
-  .drapeStage{width:108px;height:108px;border-radius:22px;padding:14px;display:grid;place-items:center;transition:background .25s ease,box-shadow .25s ease;flex:0 0 108px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08),0 6px 18px rgba(0,0,0,.08);position:relative}
-  .drapeStage img{width:100%;height:100%;border-radius:50%;object-fit:cover;object-position:center 28%;border:2.5px solid rgba(255,255,255,.92);box-shadow:0 3px 10px rgba(0,0,0,.18);display:block}
-  .drapeInfo{flex:1 1 200px;min-width:0}
-  .drapeInfo .drapeLabel{font-size:var(--fs-small);font-weight:800;color:var(--muted);letter-spacing:.04em}
-  .drapeInfo .drapeCurrent{font-size:var(--fs-body);font-weight:800;margin:2px 0 4px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
-  .drapeInfo .drapeCurrent small{font-size:var(--fs-small);color:var(--muted);font-weight:600}
-  .drapeQuick{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-  .drapePill{appearance:none;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:4px 11px;font:inherit;font-size:var(--fs-small);font-weight:700;cursor:pointer;min-height:32px;display:inline-flex;align-items:center;gap:6px;transition:border-color .15s,background-color .15s}
-  .drapePill:hover{border-color:var(--drop-line)}
-  .drapePill.active{border-color:var(--ink);background:var(--ink);color:var(--bg)}
-  .drapePill i{width:11px;height:11px;border-radius:50%;display:inline-block;border:1px solid rgba(0,0,0,.15)}
-  .cols{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-top:14px}
-  .mini{border-top:1px solid var(--line);padding-top:14px}
-  .mini h4{margin:0 0 8px;font-size:var(--fs-body)}
-  .mini ul{margin:0;padding-left:18px;color:var(--muted);font-size:var(--fs-body);line-height:1.75}
-  .mini li{margin:4px 0}
-  .avoid{display:flex;gap:8px;flex-wrap:wrap}
-  .avoid button.avoidChip,.avoid span{width:38px;height:38px;min-height:38px;border-radius:50%;border:2px solid var(--line);position:relative;padding:0;cursor:pointer;appearance:none;background:none}
-  .avoid button.avoidChip::after,.avoid span::after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:2px;background:var(--avoid-line);transform:rotate(45deg);pointer-events:none}
-  .note{font-size:var(--fs-small);color:var(--muted);line-height:1.7;margin-top:16px;border-top:1px dashed var(--line);padding-top:12px}
-  .hiddenCanvas{display:none}
-  /* Camera */
-  #cameraPanel{display:none;margin-top:14px}
-  #cameraPanel.show{display:block}
-  .camBox{position:relative;border-radius:14px;overflow:hidden;background:#000}
-  .camBox video{width:100%;height:380px;object-fit:cover;display:block}
-  .camBox.mirror video{transform:scaleX(-1)}
-  @media(max-width:820px){.camBox video{height:320px}}
-  /* Reasons (plain-language, main result) */
-  .reasons{margin-top:18px}
-  .reasons h3{font-family:"M PLUS Rounded 1c",sans-serif;font-size:var(--fs-h3);margin:0 0 10px}
-  .reasons .check3{margin-bottom:0}
-
-  /* Accuracy upgrade: thumbnails, confidence, quality */
-  .thumbs{display:none;gap:8px;flex-wrap:wrap;margin-top:12px}
-  .thumbs.show{display:flex}
-  .thumb{position:relative;width:64px;height:64px;min-height:64px;border-radius:12px;overflow:hidden;border:2px solid var(--line);cursor:pointer;padding:0;background:none;transition:border-color .15s,transform .15s}
-  .thumb:hover{transform:translateY(-1px)}
-  .thumb.active{border-color:var(--ink)}
-  .thumb img{width:100%;height:100%;object-fit:cover;display:block}
-  .thumb .rm{position:absolute;top:2px;right:2px;width:20px;height:20px;border-radius:50%;background:rgba(0,0,0,.68);color:#fff;font-size:var(--fs-small);line-height:1;display:grid;place-items:center}
-  .addHint{font-size:var(--fs-small);color:var(--muted);line-height:1.5}
-  .seasonBars{display:grid;gap:7px;margin-top:12px}
-  .seasonRow{display:grid;grid-template-columns:64px 1fr 38px;gap:8px;align-items:center;font-size:var(--fs-small)}
-  .seasonRow .bar{margin-top:0}
-  .seasonRow.best{font-weight:800}
-  .quality{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:6px;font-size:var(--fs-small)}
-  .quality li{display:flex;gap:8px;align-items:flex-start;line-height:1.55}
-  .q-badge{flex:0 0 auto;font-size:var(--fs-small);font-weight:800;border-radius:999px;padding:2px 8px;margin-top:1px;background:var(--surface2);border:1px solid var(--line);color:var(--ink)}
-  .q-warn{background:var(--error-bg);color:var(--error-ink);border-color:var(--error-line)}
-  .borderNote{display:none;margin-top:12px;background:var(--warm-bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:var(--fs-small);line-height:1.65}
-  .borderNote.show{display:block}
-  /* UX revision (R-1..R-8) */
-  .legend{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}
-  .legend div{flex:1;min-width:130px;border-radius:999px;padding:9px 14px;font-size:var(--fs-body);line-height:1.4;text-align:center}
-  .legend .w{background:var(--warm-bg);color:var(--warm);border:1px solid var(--line)}
-  .legend .c{background:var(--cool-bg);color:var(--cool);border:1px solid var(--line)}
-  .legend b{font-family:"M PLUS Rounded 1c",sans-serif;font-size:var(--fs-body)}
-  .check3{list-style:none;padding:0;margin:0 0 18px;display:grid;gap:10px}
-  .check3 li{display:flex;gap:9px;font-size:var(--fs-body);font-weight:700;align-items:flex-start;line-height:1.6}
-  .check3 li::before{content:"✓";flex:0 0 20px;width:20px;height:20px;border-radius:50%;background:var(--warm-bg);color:var(--warm);display:grid;place-items:center;font-size:var(--fs-small);font-weight:700;margin-top:2px}
-  details.fold>summary{cursor:pointer;font-weight:800;font-size:var(--fs-body);min-height:44px;display:flex;align-items:center;gap:8px;list-style:none;border-radius:10px}
-  details.fold>summary::-webkit-details-marker{display:none}
-  details.fold>summary::after{content:"＋";margin-left:auto;color:var(--muted)}
-  details.fold[open]>summary::after{content:"−"}
-  .swatch .hex{display:block;font-size:var(--fs-small);color:var(--ink);font-weight:800;letter-spacing:0}
-  .scoreNote{font-size:var(--fs-small);color:var(--muted);margin-top:8px;line-height:1.65}
-  .cautionLine{margin:12px 0 0;font-size:var(--fs-small);opacity:.95}
-  .runner{display:none;margin-top:14px}
-  .runner.show{display:block}
-  .runnerSwatches{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
-  .runnerSwatches i,.runnerSwatches button{width:32px;height:32px;min-height:32px;border-radius:9px;border:1px solid var(--line);display:block;padding:0;cursor:pointer;appearance:none}
-  .compareNote{display:none;margin-top:14px;font-size:var(--fs-small);background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;line-height:1.65}
-  .compareNote.show{display:block}
-  .resultActions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
-  .resultHead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
-  .staleBanner{background:var(--warm-bg);border:1.5px solid var(--warm);border-radius:14px;padding:12px 14px;margin-bottom:14px}
-  .staleBanner p{margin:0 0 8px;font-weight:700;line-height:1.6}
-  .drapeThumbs{display:none;gap:6px;margin-top:8px}
-  .drapeThumbs .thumb{width:44px;height:44px;min-height:44px;border-radius:9px}
-  .btn-save{background:var(--ink);color:var(--bg);min-height:52px}
-  .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:999px;font-size:var(--fs-small);font-weight:700;opacity:0;pointer-events:none;transition:.25s;z-index:90;max-width:88vw;text-align:center;box-shadow:0 10px 28px rgba(0,0,0,.22)}
-  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
-  @media(max-width:820px){
-    .hero,.main,.resultTop{grid-template-columns:1fr}
-    .hero{padding-top:22px}
-    .previewBox img{height:320px}
-    .cols{grid-template-columns:1fr}
-    .diagGrid{grid-template-columns:1fr 1fr 1fr;gap:8px}
-    .diag b{font-size:var(--fs-small)}
-    .palette{grid-template-columns:repeat(2,1fr)}
-  }
-  @media(max-width:420px){.diagGrid{grid-template-columns:1fr}}
-  /* Header row + Help */
   [hidden]{display:none !important}
-  .obNavBtn:disabled{opacity:.35;cursor:default}
-  .heroTop{display:flex;align-items:center;justify-content:space-between;gap:12px}
-  #helpBtn{border-radius:999px;font-weight:800}
-  dialog:modal{overscroll-behavior:contain}
-  dialog::backdrop{overflow:hidden;overscroll-behavior:contain;background:rgba(24,16,10,.55)}
-  #helpDialog{border:1px solid var(--line);border-radius:22px;background:var(--surface);color:var(--ink);max-width:min(640px,92vw);width:100%;max-height:86vh;padding:0;box-shadow:var(--shadow)}
-  #helpDialog .helpInner{padding:24px 22px 26px;overflow-y:auto;max-height:86vh}
-  #helpDialog h2{font-size:var(--fs-h2);margin:0}
-  #helpDialog h3{font-size:var(--fs-h3);margin:22px 0 8px}
-  #helpDialog p,#helpDialog li{font-size:var(--fs-body);line-height:1.75;color:var(--ink)}
-  #helpDialog .helpHead{display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:0;background:var(--surface);padding-bottom:6px;z-index:2}
-  /* Onboarding */
-  #obOverlay{position:fixed;inset:0;z-index:80;background:var(--bg);display:none;flex-direction:column}
-  #obOverlay.show{display:flex}
-  .obTop{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px 4px;max-width:640px;width:100%;margin:0 auto}
-  .obNavBtn{appearance:none;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:0 16px;font:inherit;font-weight:700;font-size:var(--fs-small);cursor:pointer}
-  .obNavBtn.ghost{border-color:transparent;background:transparent;color:var(--muted)}
-  .obDots{display:flex;gap:7px;align-items:center;justify-content:center;flex:1}
-  .obDots i{display:block;border-radius:50%;background:var(--bar-idle);transition:all .3s}
-  .obDots i.cur{background:var(--ink)}
-  .obStage{flex:1;display:flex;align-items:center;justify-content:center;padding:10px 20px;overflow-y:auto;touch-action:pan-y}
-  .obPage{display:none;text-align:center;max-width:520px;width:100%}
-  .obPage.active{display:block;animation:obFade .35s ease}
-  @keyframes obFade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-  .obPage h2{font-size:var(--fs-h2);line-height:1.4;margin:18px 0 10px;font-weight:800}
-  .obPage .obSub{font-size:var(--fs-body);line-height:1.75;color:var(--muted);margin:0 auto;max-width:400px}
-  .obVisual{display:flex;align-items:center;justify-content:center;min-height:170px}
-  .obFloat{animation:obFloat 3.2s ease-in-out infinite}
-  @keyframes obFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
-  .obPop{animation:obPop .45s cubic-bezier(.34,1.56,.64,1)}
-  @keyframes obPop{0%{transform:scale(.6);opacity:0}100%{transform:scale(1);opacity:1}}
-  .splitCircle{width:168px;height:168px;border-radius:50%;background:conic-gradient(var(--ob-c-spring2) 0 25%,var(--ob-c-summer3) 0 50%,var(--ob-c-autumn2) 0 75%,var(--ob-c-winter2) 0 100%);box-shadow:var(--shadow);position:relative}
-  .splitCircle::after{content:"";position:absolute;inset:52px;background:var(--bg);border-radius:50%}
-  .faceMock{width:150px;height:190px;border-radius:24px;background:var(--surface2);border:2px solid var(--line);display:grid;place-items:center}
-  .faceMock span{width:62%;aspect-ratio:.78;border:3px dashed var(--warm);border-radius:50%;display:block}
-  .lockBadge{width:120px;height:120px;border-radius:50%;background:var(--cool-bg);display:grid;place-items:center;color:var(--cool)}
-  .stepBadge{width:110px;height:110px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-size:var(--fs-badge);font-weight:800}
-  .obBars{width:230px;display:grid;gap:10px}
-  .obBars .obBarRow{display:flex;align-items:center;gap:10px;font-size:var(--fs-small);font-weight:700;text-align:left}
-  .obBars .bar{flex:1;margin-top:0}
-  .obSwatches{display:flex;gap:8px}
-  .obSwatches i{width:44px;height:56px;border-radius:12px;display:block}
-  .obChoices{display:grid;gap:10px;margin-top:22px;text-align:left}
-  .obChoice{appearance:none;font:inherit;text-align:left;background:var(--surface);border:2px solid var(--line);border-radius:16px;padding:16px 18px;font-size:var(--fs-body);font-weight:700;cursor:pointer;display:flex;align-items:center;gap:12px;min-height:60px;transition:border-color .15s,background-color .15s}
-  .obChoice:hover{border-color:var(--drop-line)}
-  .obChoice .dot{flex:0 0 14px;width:14px;height:14px;border-radius:50%}
-  .obChoice.picked{border-color:var(--ink);animation:obBounce .35s cubic-bezier(.34,1.56,.64,1)}
-  @keyframes obBounce{0%{transform:scale(1)}40%{transform:scale(1.05)}100%{transform:scale(1)}}
-  .obTiles{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:20px}
-  .obTile{appearance:none;font:inherit;border:0;border-radius:18px;padding:20px 12px;color:#fff;font-weight:800;font-size:var(--fs-h3);cursor:pointer;min-height:96px;transition:transform .3s}
-  .obTile.expanded{grid-column:1/-1;transform:scale(1.02)}
-  .obTile small{display:block;font-weight:500;font-size:var(--fs-small);opacity:.92;margin-top:4px}
-  .obFoot{padding:8px 20px calc(20px + env(safe-area-inset-bottom));max-width:640px;width:100%;margin:0 auto}
-  .obNext{width:100%;min-height:56px;font-size:var(--fs-body)}
-  .obPraise{min-height:28px;text-align:center;font-weight:800;font-size:var(--fs-body);color:var(--warm);margin:0 0 8px;opacity:0;transition:opacity .25s}
-  .obPraise.show{opacity:1}
-  .obCtas{display:grid;gap:10px}
-  .confetti{position:relative;width:180px;height:120px}
-  .confetti i{position:absolute;width:14px;height:14px;border-radius:4px;animation:obFloat 2.6s ease-in-out infinite}
-  @media (prefers-reduced-motion: reduce){
-    .obFloat,.confetti i{animation:none}
-    .obPage.active{animation:obFadeShort .15s ease}
-    @keyframes obFadeShort{from{opacity:0}to{opacity:1}}
-    .obChoice.picked,.obPop{animation:none}
-  }
-
-  /* ===== App shell: no-scroll smartphone layout (v1.8.0) =====
-     The whole app lives in one viewport. The photo screen flexes to fit,
-     and the result is split into pages switched by the pager / swipe. */
   html,body{height:100%}
-  body{overflow:hidden}
-  .wrap{height:100dvh;max-width:600px;margin:0 auto;padding:calc(4px + env(safe-area-inset-top)) 14px 0;display:flex;flex-direction:column}
-  .hero{padding:8px 0 0;max-width:none;margin:0;width:100%}
-  .hero h1{font-size:clamp(23px,6.2vw,30px);margin:4px 0 6px;line-height:1.3}
-  .legend{margin-top:6px;gap:8px}
-  .legend div{padding:5px 10px;font-size:var(--fs-small);min-width:0}
-  .legend b{font-size:var(--fs-small)}
-  .main{flex:1;min-height:0;display:flex;flex-direction:column;margin:10px 0 0;max-width:none;width:100%}
-  #uploadCard{flex:1;min-height:0;display:flex;flex-direction:column;padding:16px 16px calc(14px + env(safe-area-inset-bottom));position:relative;overflow:hidden}
-  .drop{flex:1;min-height:0;display:flex}
-  .drop-inner{flex:1;min-height:0;width:100%;padding:12px}
-  .drop.has-photo .drop-inner{padding:8px}
-  #previewWrap.show{display:flex;flex-direction:column;height:100%;min-height:0}
-  .previewBox{flex:1;min-height:0}
-  .previewBox img{height:100%}
-  .fileMeta{margin-top:8px}
-  .upload-icon{width:48px;height:48px;margin-bottom:10px}
-  .entryActions{margin-top:12px}
-  .entryActions .btn{min-height:50px}
-  .photoActions{margin-top:12px;gap:8px}
-  .photoActions .btn-primary{min-height:52px}
-  .thumbs{margin-top:10px}
-  .thumb{width:52px;height:52px;min-height:52px}
-  #sourceMenu.show{position:absolute;left:12px;right:12px;bottom:12px;z-index:6;background:var(--surface);box-shadow:var(--shadow);margin-top:0}
-  #uploadCard.camOpen .drop,#uploadCard.camOpen .entryActions,#uploadCard.camOpen .photoActions,#uploadCard.camOpen .thumbs,#uploadCard.camOpen #viewResultBtn,#uploadCard.camOpen #sourceMenu{display:none}
-  #cameraPanel.show{flex:1;min-height:0;display:flex;flex-direction:column;margin-top:0}
-  .camBox{flex:1;min-height:0}
-  .camBox video{height:100%}
-  /* Result: paged, no scroll */
-  #result{max-width:none;margin:0;width:100%}
-  #result.show{display:flex;flex-direction:column;flex:1;min-height:0}
-  .resultHead{margin:4px 0 8px}
-  .staleBanner{margin-bottom:10px}
-  .rpages{flex:1;min-height:0;position:relative;overflow:hidden}
-  .rpage{display:none;height:100%;min-height:0;flex-direction:column;overflow-y:auto;overflow-x:hidden}
-  .rpage.active{display:flex;animation:obFade .25s ease}
-  .rpage>*+*{margin-top:14px}
-  .rpage>.card{flex:1 0 auto;display:flex;flex-direction:column;padding:20px;overflow:visible}
-  .pageTitle{font-family:"M PLUS Rounded 1c",sans-serif;font-size:var(--fs-h3);margin:0 0 8px;line-height:1.4}
-  .resultHero{min-height:0;padding:18px;flex:0 0 auto}
-  .resultHero h2{font-size:clamp(30px,8.4vw,40px)}
-  .resultHero p{line-height:1.65}
-  .reasons{margin-top:10px}
-  .pageActions{margin-top:auto;padding-top:10px}
-  .pageActions .btn{flex:1 1 0}
-  .rpage .palette{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;flex:1;align-content:space-evenly}
-  .rpage .swatch i{height:38px}
-  .rpage .swatch{min-width:0}
-  .rpage .swatch span{padding:5px 6px;line-height:1.25}
-  .rpage .drapeBox{padding:10px 12px;margin-bottom:10px;flex-wrap:nowrap}
-  .rpage .drapeStage{width:84px;height:84px;flex:0 0 84px;padding:10px}
-  .rpage .drapeThumbs .thumb{width:36px;height:36px;min-height:36px}
-  .rpage .cols{grid-template-columns:1fr;gap:16px;margin-top:8px}
-  .rpage .mini{padding-top:8px}
-  .rpage .mini ul{font-size:var(--fs-small);line-height:1.6}
-  .rpage .mini li{margin:2px 0}
-  .rpage .diagGrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
-  .rpage .diag{padding:12px 10px}
-  .rpage .skinChip{width:56px;height:56px;flex-basis:56px}
-  #result .resultActions{margin-top:10px;flex-wrap:nowrap}
-  #result .saveActions{flex-wrap:wrap;margin-top:10px}
-  .foldSec{margin-top:14px}
-  .foldSec summary{cursor:pointer;font-size:var(--fs-small);font-weight:800;color:var(--muted);padding:8px 2px;list-style:none}
-  .foldSec summary::-webkit-details-marker{display:none}
-  .foldSec summary::before{content:"▸ "}
-  .foldSec[open ] summary::before{content:"▾ "}
-  .foldSec .runner{margin-top:8px}
-  .confWrap{display:flex;gap:16px;align-items:center;margin-top:16px;border-top:1px solid var(--line);padding-top:16px}
-  .confRing{position:relative;width:84px;height:84px;flex:0 0 84px}
-  .confRing svg{width:100%;height:100%;transform:rotate(-90deg)}
-  .confRing circle{fill:none;stroke-width:8}
-  .confRing .ringBg{stroke:var(--line)}
-  .confRing .ringFg{stroke:var(--ink);stroke-linecap:round;stroke-dasharray:188.5;stroke-dashoffset:188.5;transition:stroke-dashoffset .5s ease}
-  .confCenter{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05}
-  .confCenter b{font-size:26px;font-family:"M PLUS Rounded 1c",sans-serif}
-  .confCenter small{font-size:10px;color:var(--muted)}
-  .confSide{display:flex;flex-direction:column;gap:3px;min-width:0}
-  .confSide .confTitle{font-size:var(--fs-small);font-weight:800;letter-spacing:.06em;color:var(--muted)}
-  .confSide #confLabel{font-weight:800}
-  .confSide .scoreNote{margin:4px 0 0}
-  .mini h4{border-left:4px solid var(--ink);padding-left:9px}
-  .mini ul{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:6px}
-  .mini li{background:var(--surface2);border:1px solid var(--line);border-radius:999px;padding:5px 11px;font-size:var(--fs-small);color:var(--ink);margin:0;line-height:1.5}
-  #result .resultActions .btn{flex:1 1 0 !important;min-height:46px;padding:0 8px;font-size:var(--fs-small)}
-  .rpager{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0 calc(8px + env(safe-area-inset-bottom))}
-  .rpager .btn{min-width:92px}
-  .rpager .btn:disabled{opacity:.35;cursor:default}
-  .rdots{display:flex;align-items:center;gap:6px}
-  #rDots{display:inline-flex;gap:6px}
-  .rdot{width:8px;height:8px;min-height:8px;border-radius:50%;background:var(--line);border:0;padding:0;cursor:pointer;appearance:none}
-  .rdot.active{background:var(--ink);width:22px;border-radius:99px}
-  #rPageLabel{font-size:var(--fs-small);font-weight:800;color:var(--muted);margin-left:8px;white-space:nowrap}
-  .rpage .sub{margin-bottom:10px}
-  .rpage .drapeBox{gap:10px}
-  .rpage .swatch i{height:30px}
-  .rpage .swatch span{line-height:1.2}
-  .rpage .diag b{font-size:var(--fs-small)}
-  .helpInner{max-height:92dvh;overflow-y:auto}
-  /* Analyzing cut-in (v1.8.4, polished v1.8.5): layered flowing colour,
-     scan icon with sonar rings, 3-stage text, completion reaction, haptics */
-  #analyzeOverlay{position:fixed;inset:0;z-index:95;display:none;align-items:center;justify-content:center;flex-direction:column;gap:24px;color:#fff;text-align:center;padding:24px;background:#2a2126;overflow:hidden}
-  #analyzeOverlay.show{display:flex}
-  #analyzeOverlay::before{content:"";position:absolute;inset:-45%;background:conic-gradient(from 0deg,#c2703e,#d9a441,#8a8b4a,#5b7a9e,#7b6ba8,#c96f8e,#c2703e);filter:blur(52px) saturate(1.25);opacity:.85;animation:anaSpin 16s linear infinite}
-  #analyzeOverlay::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 42%,rgba(0,0,0,0) 30%,rgba(20,12,16,.42) 100%)}
-  #analyzeOverlay>*{position:relative;z-index:1}
-  @keyframes anaSpin{to{transform:rotate(360deg)}}
-  #analyzeOverlay.done::before{animation-duration:3.5s;filter:blur(46px) saturate(1.6)}
-  .anaIcon{position:relative;width:136px;height:136px}
-  .anaIcon svg{width:100%;height:100%;display:block;filter:drop-shadow(0 4px 18px rgba(0,0,0,.35))}
-  .anaIcon::before,.anaIcon::after{content:"";position:absolute;inset:6px;border-radius:50%;border:2px solid rgba(255,255,255,.55);animation:anaSonar 2.2s ease-out infinite}
-  .anaIcon::after{animation-delay:1.1s}
-  @keyframes anaSonar{0%{transform:scale(.72);opacity:.7}70%{opacity:0}100%{transform:scale(1.3);opacity:0}}
-  .anaScan{position:absolute;left:13%;right:13%;height:4px;border-radius:99px;background:linear-gradient(90deg,transparent,#fff 30%,#fff 70%,transparent);box-shadow:0 0 16px rgba(255,255,255,.95);animation:anaSweep 1.3s cubic-bezier(.45,0,.55,1) infinite alternate}
-  @keyframes anaSweep{from{top:15%}to{top:83%}}
-  .anaPulse{animation:anaPulse 1.6s ease-in-out infinite;transform-origin:center}
-  @keyframes anaPulse{0%,100%{opacity:.5}50%{opacity:1}}
-  #anaCheckG{opacity:0}
-  #anaCheckG circle,#anaCheckG path{stroke-dasharray:100;stroke-dashoffset:100}
-  #analyzeOverlay.done .anaFace{opacity:0;transition:opacity .18s}
-  #analyzeOverlay.done .anaScan,#analyzeOverlay.done .anaIcon::before,#analyzeOverlay.done .anaIcon::after{display:none}
-  #analyzeOverlay.done #anaCheckG{opacity:1}
-  #analyzeOverlay.done #anaCheckG circle{animation:anaDraw .45s ease-out both}
-  #analyzeOverlay.done #anaCheckG path{animation:anaDraw .35s .3s ease-out both}
-  @keyframes anaDraw{to{stroke-dashoffset:0}}
-  #analyzeOverlay.done .anaIcon{animation:anaPop .55s cubic-bezier(.2,1.8,.35,1) both}
-  @keyframes anaPop{0%{transform:scale(.86)}60%{transform:scale(1.09)}100%{transform:scale(1)}}
-  .anaBurst{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none}
-  .anaBurst i{position:absolute;left:-4px;top:-4px;width:8px;height:8px;border-radius:50%;background:#fff;opacity:0}
-  #analyzeOverlay.done .anaBurst i{animation:anaBurst .6s cubic-bezier(.1,.8,.3,1) both}
-  @keyframes anaBurst{0%{opacity:1;transform:translate(0,0) scale(1)}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.4)}}
-  #anaText{font-size:var(--fs-h3);font-weight:800;letter-spacing:.04em;min-height:1.6em;text-shadow:0 1px 12px rgba(0,0,0,.45)}
-  #anaText.swap{animation:anaSwap .38s ease both}
-  @keyframes anaSwap{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
-  .anaDots{display:flex;gap:8px;justify-content:center;margin-top:12px}
-  .anaDots i{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.35);transition:all .3s ease}
-  .anaDots i.on{background:#fff;transform:scale(1.35)}
-  @media (prefers-reduced-motion: reduce){
-    #analyzeOverlay::before{animation:none}
-    .anaScan{animation:none;top:50%}
-    .anaPulse,.anaIcon::before,.anaIcon::after{animation:none}
-    .anaIcon::before,.anaIcon::after{display:none}
-    #analyzeOverlay.done .anaIcon{animation:none}
-    #analyzeOverlay.done .anaBurst i{animation:none}
-    #anaText.swap{animation:none}
+  body{margin:0;overflow:hidden;background:var(--wall);color:var(--ink);font-family:"Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;font-size:var(--fs-body);font-weight:500;line-height:1.6;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
+  h1,h2,p,ul,dl,dd{margin:0;padding:0}
+  ul{list-style:none}
+  button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  button:disabled{cursor:default}
+  :focus-visible{outline:3px solid currentColor;outline-offset:3px}
+  h1:focus{outline:none}
+  h1{font-size:var(--fs-h1);line-height:1.4;font-weight:900;word-break:auto-phrase}
+  h2{font-size:var(--fs-h2);line-height:1.5;font-weight:700}
+  p,li{word-break:auto-phrase}
+  .sub{color:var(--sub);font-size:var(--fs-small)}
+
+  /* ---------- 舞台：写真と布 ---------- */
+  .app,.ob{position:relative;height:100vh;height:100dvh;max-width:600px;margin:0 auto;overflow:hidden;background:var(--wall)}
+  .stage{position:absolute;inset:0;overflow:hidden}
+  .stage .win{position:absolute;inset:0;clip-path:inset(0 0 0 0 round 0);transition:clip-path var(--move)}
+  .stage .shot{position:absolute;left:0;top:0;width:100%;height:auto;max-width:none;transform-origin:0 0;transition:transform var(--move);user-select:none;-webkit-user-drag:none}
+  .stage video{position:absolute;left:0;top:0;width:100%;object-fit:cover;background:#000}
+  .stage video.mirror{transform:scaleX(-1)}
+  .stage>svg{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;pointer-events:none}
+  .stage .oval{fill:none;stroke:var(--ink);stroke-width:2;stroke-dasharray:7 7}
+  .stage .oval.empty{fill:var(--field)}
+  .stage .oval.live{stroke:#fff}
+  .stage .layer{transition:transform var(--move)}
+  .stage .layer .body{transition:fill .28s ease}
+  .stage .layer .fold{fill:#000;opacity:.09}
+  .stage.noanim *,.stage.drag *{transition:none !important}
+  .stage.movable{touch-action:none;cursor:grab}
+  .stage.movable.drag{cursor:grabbing}
+  .stage.over::after{content:"";position:absolute;inset:8px;border:3px dashed var(--ink);border-radius:var(--r)}
+  .ovalText{position:absolute;left:50%;transform:translate(-50%,-50%);text-align:center;font-weight:700;line-height:1.5;pointer-events:none;width:8em}
+
+  /* ---------- 上のボタン ---------- */
+  .bar{position:absolute;z-index:3;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top));display:flex;justify-content:space-between;gap:8px;pointer-events:none}
+  .bar>*{pointer-events:auto}
+  .icon{width:44px;height:44px;border:0;border-radius:50%;background:var(--cloth);color:var(--ink);padding:0;display:grid;place-items:center;flex:none}
+  .icon svg,.withIcon svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+  /* ---------- 布の上の内容 ---------- */
+  .panel{position:absolute;z-index:2;left:0;right:0;bottom:0;max-height:78%;overflow-y:auto;overscroll-behavior:contain;padding:4px 24px calc(24px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:16px}
+  .panel>*{flex:none}
+  .panel.in{animation:panelIn .3s ease}
+  @keyframes panelIn{from{opacity:0}to{opacity:1}}
+  .head{display:flex;flex-direction:column;gap:6px}
+  .stack{display:flex;flex-direction:column;gap:12px}
+  .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .btn{min-height:54px;border-radius:27px;border:1.5px solid currentColor;background:transparent;padding:6px 16px;font-size:17px;font-weight:700;line-height:1.35;width:100%;transition:transform .12s ease,opacity .12s ease}
+  .btn:active:not(:disabled){transform:scale(.98);opacity:.8}
+  .btn.main{background:var(--ink);border-color:var(--ink);color:var(--cloth)}
+  .btn.main:focus-visible{outline-color:var(--ink)}
+  .btn.main:disabled{opacity:.45}
+  .btn.slim{min-height:48px;font-size:16px;padding:4px 6px}
+  .link{border:0;background:none;min-height:44px;padding:0 8px;text-decoration:underline;text-underline-offset:4px;align-self:center}
+  .withIcon{display:inline-flex;align-items:center;gap:8px}
+  .error{background:var(--error-bg);color:var(--error-ink);border-radius:var(--r);padding:12px 16px;font-size:var(--fs-small);font-weight:700}
+  .pulse{animation:pulse 1.4s ease}
+  @keyframes pulse{30%{transform:scale(1.025)}}
+
+  .thumbs{display:flex;gap:12px}
+  #thumbs{padding-top:12px}
+  .thumbs>div{position:relative}
+  .thumbs .pick{display:block;width:64px;height:64px;border-radius:var(--r);border:1px solid var(--line);padding:0;overflow:hidden;background:none}
+  .thumbs .pick[aria-pressed="true"]{border:3px solid var(--ink)}
+  .thumbs img{width:100%;height:100%;object-fit:cover;display:block}
+  .thumbs .rm{position:absolute;right:-10px;top:-10px;width:32px;height:32px;border-radius:50%;border:2px solid var(--cloth);background:var(--ink);color:var(--cloth);padding:0;font-size:18px;line-height:1}
+  .thumbs .rm::after{content:"";position:absolute;inset:-8px}
+  .bar .thumbs{gap:8px}
+  .bar .thumbs .pick{width:44px;height:44px;border-radius:50%;border:2px solid var(--cloth)}
+  .bar .thumbs .pick[aria-pressed="true"]{border:3px solid var(--ink)}
+
+  /* ---------- 結果 ---------- */
+  #result{position:absolute;inset:0;pointer-events:none}
+  #result>*{pointer-events:auto}
+  .tabs{position:absolute;z-index:3;left:0;right:0;bottom:0;display:flex;height:calc(60px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom)}
+  .tabs button{flex:1;border:0;border-top:1px solid;border-top-color:color-mix(in srgb,currentColor 35%,transparent);background:none;padding:0}
+  .tabs button[aria-selected="true"]{font-weight:900;border-top:3px solid currentColor}
+  .tabs button:focus-visible{outline-offset:-5px}
+  #result .panel{bottom:calc(60px + env(safe-area-inset-bottom));padding-bottom:20px;max-height:66%}
+  #result .panel.raised{top:max(200px,25%);max-height:none;gap:20px;padding-bottom:32px}
+  .typeName{font-size:var(--fs-type);line-height:1.2}
+  .swatches{display:flex;margin:0 -4px;min-height:48px}
+  .swatches button{flex:1 1 0;max-width:56px;height:48px;border:0;background:none;padding:0;display:grid;place-items:center}
+  .swatches i{display:block;width:36px;height:36px;border-radius:50%;border:1px solid color-mix(in srgb,currentColor 45%,transparent)}
+  .swatches button[aria-pressed="true"] i{border:3px solid currentColor}
+  .swatches button:focus-visible{outline-offset:-2px;border-radius:12px}
+  .nowColor{display:flex;justify-content:space-between;align-items:center;gap:12px}
+  .nowColor strong{display:block;font-size:19px;font-weight:700;line-height:1.4}
+  .nowColor .hex{border:0;background:none;min-height:44px;padding:0;font-variant-numeric:tabular-nums}
+  .nowColor .hex svg{width:20px;height:20px}
+  .useList{display:flex;flex-direction:column;gap:12px}
+  .useList li{display:flex;align-items:center;gap:16px;min-height:56px}
+  .useList .cut{display:flex;flex:0 0 96px;height:44px;border-radius:0 0 12px 12px;overflow:hidden;border:1px solid var(--line);border-top:0}
+  .useList .cut i{flex:1}
+  .useList strong{display:block;font-size:17px;font-weight:700;line-height:1.45}
+  .scale{display:flex;flex-direction:column;gap:6px}
+  .row{display:flex;justify-content:space-between;align-items:baseline;gap:16px}
+  .row>:last-child{text-align:right}
+  .row strong,.row b{font-weight:700}
+  .track{position:relative;height:28px;border-radius:14px;color:#1B1B1C}
+  .track i{position:absolute;top:-4px;width:8px;height:36px;margin-left:-4px;background:var(--ink);border:2px solid var(--cloth);transition:left .4s ease}
+  .t-tone{background:linear-gradient(90deg,#A9C0DC,#EADFD8 50%,#E9B777)}
+  .t-light{background:linear-gradient(90deg,#5B3F35,#C99A86 55%,#F8E3DA)}
+  .t-sat{background:linear-gradient(90deg,#CFC4BF,#E3A898 60%,#E5745F)}
+  details{border-top:1px solid var(--line)}
+  details>summary{min-height:52px;display:flex;align-items:center;justify-content:space-between;font-weight:700;cursor:pointer;list-style:none}
+  details>summary::-webkit-details-marker{display:none}
+  details>summary::after{content:"";width:9px;height:9px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 6px 4px 0;transition:transform .2s}
+  details[open]>summary::after{transform:rotate(225deg);margin-bottom:-4px}
+  details>div{padding-bottom:16px;display:flex;flex-direction:column;gap:12px}
+  .folds{border-bottom:1px solid var(--line)}
+  .skin{display:flex;align-items:center;gap:16px}
+  .skin i{flex:0 0 56px;height:56px;border-radius:50%;border:1px solid var(--line)}
+  .near{display:grid;grid-template-columns:5em 1fr 3em;gap:12px;align-items:center}
+  .near span:last-child{text-align:right}
+  .near .fill{height:8px;border-radius:4px;background:var(--field)}
+  .near .fill i{display:block;height:100%;border-radius:4px;background:var(--sub)}
+  .near.best{font-weight:700}
+  .near.best .fill i{background:var(--ink)}
+  .stale{display:flex;flex-direction:column;gap:8px;font-weight:700}
+
+  /* ---------- 判定中 ---------- */
+  #anaPanel{text-align:center;padding-bottom:26vh}
+
+  /* ---------- 下から出るシートとヘルプ ---------- */
+  dialog{border:0;padding:0;margin:auto auto 0;width:100%;max-width:600px;max-height:92vh;background:var(--cloth);color:var(--ink);border-radius:var(--r) var(--r) 0 0;overflow-y:auto;overscroll-behavior:contain}
+  dialog[open]{animation:sheetIn .3s cubic-bezier(.22,.8,.3,1)}
+  @keyframes sheetIn{from{transform:translateY(100%)}}
+  dialog::backdrop{background:rgba(0,0,0,.5)}
+  .sheet{padding:24px 24px calc(24px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px}
+  .helpHead{position:sticky;top:0;background:var(--cloth);display:flex;justify-content:space-between;align-items:center;padding:12px 12px 8px 24px;z-index:1}
+  .helpBody{padding:0 24px calc(32px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px}
+  .helpBody h2{margin-top:20px}
+  .helpBody ol,.helpBody ul{margin:0;padding-left:1.4em;display:flex;flex-direction:column;gap:8px}
+  .helpBody ul{list-style:disc}
+  #aiDiagDetail{white-space:pre-wrap;word-break:break-word}
+
+  /* ---------- はじめの案内 ---------- */
+  #obOverlay{position:fixed;inset:0;z-index:20;background:var(--wall);display:none}
+  #obOverlay.show{display:block}
+  .obPage{display:none}
+  .obPage.active{display:flex;flex-direction:column;gap:16px;animation:panelIn .3s ease}
+  .ob .panel{min-height:300px}
+  .ob .grow{flex:1 0 auto}
+  .textBtn{border:0;border-radius:22px;background:var(--cloth);color:var(--ink);min-height:44px;padding:0 16px;font-weight:700}
+  .obDots{display:flex;align-items:center;gap:7px;height:28px;padding:0 14px;border-radius:14px;background:var(--cloth);align-self:center}
+  .obDots i{border-radius:50%;background:var(--ink);opacity:.35}
+  .obDots i.cur{opacity:1}
+  .obChoices{display:flex;flex-direction:column;gap:10px}
+  .obChoice{min-height:52px;border:1.5px solid var(--line);border-radius:26px;background:none;padding:6px 20px;font-weight:700;text-align:left}
+  .obChoice.picked{border:3px solid var(--ink)}
+  .obTile{min-height:72px;border:0;border-radius:var(--r);padding:8px;font-weight:700;line-height:1.4}
+  .obTile small{display:block;font-size:var(--fs-small);font-weight:500}
+  .obTile[aria-pressed="true"]{outline:3px solid var(--ink);outline-offset:3px}
+  .obPraise{min-height:1.6em;text-align:center;font-weight:700;opacity:0;transition:opacity .25s}
+  .obPraise.show{opacity:1}
+
+  .toast{position:fixed;z-index:30;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translate(-50%,16px);background:#1B1B1C;color:#fff;border:1px solid #fff;border-radius:24px;padding:10px 20px;font-size:var(--fs-small);font-weight:700;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;max-width:88vw;width:max-content;text-align:center}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  .hiddenCanvas{display:none}
+
+  @media (max-height:700px){
+    :root{--fs-type:36px;--fs-h1:23px}
+    .panel{gap:12px;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+    #result .panel{padding-bottom:12px}
+    .btn{min-height:48px}
   }
-  @media (max-height:720px){
-    .resultHero{padding:14px}
-    .resultHero h2{font-size:28px}
-    .reasons .check3{gap:6px}
-    .reasons .check3 li{font-size:var(--fs-small)}
-    .hero h1{font-size:21px}
+  @media (prefers-reduced-motion: reduce){
+    *,*::before,*::after{transition:none !important;animation:none !important}
   }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header class="hero">
-    <div class="heroTop">
-      <button type="button" class="btn btn-ghost btn-small" id="helpBtn" aria-haspopup="dialog">？ ヘルプ</button>
-    </div>
-    <h1>写真1枚で、<br><span class="warm">イエベ</span> / <span class="cool">ブルベ</span><br>を判定する。</h1>
-    <div class="legend">
-      <div class="w"><b>イエベ（春・秋）</b></div>
-      <div class="c"><b>ブルベ（夏・冬）</b></div>
-    </div>
-  </header>
+<div class="app" id="app">
+  <div class="stage" id="stage"></div>
+  <p class="ovalText" id="ovalText">ここに<br>顔を合わせる</p>
 
-  <div class="main">
-    <!-- Upload -->
-    <section class="card" id="uploadCard">
-
-      <div class="drop" id="dropZone">
-        <div class="drop-inner" id="dropInner">
-          <div id="emptyState">
-            <div class="upload-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 16V4m0 0l-4 4m4-4l4 4"/><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg></div>
-            <b>顔写真</b>
-            <p>撮るか、アルバムから選んでください。</p>
-          </div>
-          <div id="previewWrap">
-            <div class="previewBox" id="previewBox">
-              <img id="previewImg" alt="アップロードした顔写真のプレビュー">
-              <div class="face-guide"><span></span></div>
-            </div>
-            <div class="fileMeta"><span id="fileName">—</span><span>楕円に顔を合わせてください</span></div>
-          </div>
-        </div>
-      </div>
-      <div class="entryActions" id="entryActions">
-        <button class="btn btn-primary" id="cameraBtn">
-          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3a1 1 0 011 1v10a1 1 0 01-1 1H4a1 1 0 01-1-1V9a1 1 0 011-1z"/><circle cx="12" cy="13.5" r="3.6"/></svg>
-          カメラで撮る
-        </button>
-        <button class="btn btn-ghost" id="pickBtn">アルバムから選ぶ</button>
-      </div>
-
-      <div id="cameraPanel">
-        <div class="camBox mirror" id="camBox">
-          <video id="camVideo" playsinline muted autoplay></video>
-          <div class="face-guide"><span></span></div>
-        </div>
-        <div class="actions">
-          <button class="btn btn-primary" id="shootBtn">撮影する</button>
-          <button class="btn btn-ghost" id="switchCamBtn">前／外カメラ切替</button>
-          <button class="btn btn-ghost" id="closeCamBtn">閉じる</button>
-        </div>
-        <p class="addHint" style="margin-top:8px">明るい場所で、楕円に顔を合わせてください。</p>
-      </div>
-
-      <div id="sourceMenu" role="group" aria-label="写真の取り込み方法">
-        <div class="smTitle" id="sourceMenuTitle">写真を追加</div>
-        <p class="smWarn" id="sourceMenuWarn" style="display:none">今の写真はすべて消え、新しい写真に置き換わります。読み込みに失敗した場合は、今の写真がそのまま残ります。</p>
-        <div class="actions">
-          <button class="btn btn-primary" id="srcCameraBtn">カメラで撮る</button>
-          <button class="btn btn-ghost" id="srcAlbumBtn">アルバムから選ぶ</button>
-          <button class="btn btn-ghost" id="srcCancelBtn">やめる</button>
-        </div>
-      </div>
-
-      <div class="thumbs" id="thumbs" aria-label="選択中の写真一覧"></div>
-      <div id="errorBox"></div>
-
-
-      <div class="photoActions">
-        <button class="btn btn-primary" id="analyzeBtn" disabled>この写真で判定する →</button>
-        <div class="subActions">
-          <button class="btn btn-ghost" id="addBtn" style="display:none">＋ 写真を追加</button>
-        </div>
-        <span class="addHint" id="addHint" style="display:none">別の照明の写真を足すと判定が安定します（最大3枚）。</span>
-        <span class="limitNote" id="limitNote" style="display:none">写真は3枚まで（上限に達しています）。</span>
-        <div class="replaceRow">
-          <button class="btn-textlink" id="changeBtn" style="display:none">写真をすべて入れ替える</button>
-        </div>
-      </div>
-      <button class="btn btn-ghost" id="viewResultBtn" style="display:none;width:100%;margin-top:12px">前回の結果を見る →</button>
-    </section>
+  <div class="bar">
+    <button type="button" class="icon" id="backBtn" aria-label="写真に戻る" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="thumbs" id="drapeThumbs" role="group" aria-label="色をあてる写真" hidden></div>
+    <span></span>
+    <button type="button" class="icon" id="helpBtn" aria-label="ヘルプ" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 114 2c-1 .7-1.5 1.2-1.5 2.2M12 16.8v.1"/></svg></button>
+    <button type="button" class="icon" id="openShareBtn" aria-label="保存・共有" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4M5 13v6h14v-6"/></svg></button>
   </div>
 
-  <!-- Result -->
-  <section id="result">
-    <div class="resultHead">
-      <button type="button" class="btn btn-ghost btn-small" id="backToPhotoBtn">← 写真に戻る</button>
-      <button type="button" class="btn btn-ghost btn-small" id="helpBtnResult" aria-haspopup="dialog">？ ヘルプ</button>
-    </div>
-    <div class="staleBanner" id="staleBanner" style="display:none">
-      <p>写真が変更されています。この結果は前の写真のものです。</p>
-      <button type="button" class="btn btn-primary btn-small" id="staleReanalyzeBtn">新しい写真で判定する</button>
-    </div>
-    <div class="rpages" id="rpages">
-    <section class="rpage" data-title="結果">
-    <div class="resultTop">
-      <div class="resultHero" id="resultHero">
-        <h2 id="resultTitle">—</h2>
-        <p id="resultDesc">—</p>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px" id="resultTags"></div>
-        <p class="cautionLine" id="resultCaution"></p>
+  <!-- 写真 -->
+  <main class="panel" id="photoPanel">
+    <div class="error" id="errorBox" role="alert" hidden></div>
+    <div class="stack" id="emptyState">
+      <div class="head">
+        <h1>窓のそばで、正面から</h1>
+        <p class="sub">フィルターは切って、額と頬を出します。</p>
       </div>
+      <button type="button" class="btn main" id="cameraBtn">カメラで撮る</button>
+      <button type="button" class="btn" id="pickBtn">アルバムから選ぶ</button>
     </div>
-    <div class="card reasons" id="reasonsCard">
-      <h3>なぜこの結果になったか</h3>
-      <ul class="check3" id="reasonsList" style="margin-bottom:0"></ul>
+    <div class="stack" id="readyState" hidden>
+      <div class="thumbs" id="thumbs" role="group" aria-label="選んだ写真" hidden></div>
+      <button type="button" class="btn main" id="analyzeBtn" disabled>この写真で判定する</button>
+      <button type="button" class="btn" id="addBtn">写真を追加</button>
+      <p class="sub" id="addHint">明るさの違う写真を足すと、判定が安定します。3枚まで。</p>
+      <button type="button" class="btn" id="viewResultBtn" hidden>前回の結果を見る</button>
+      <button type="button" class="link" id="changeBtn">写真をすべて入れ替える</button>
     </div>
-    <details class="foldSec" id="aiFold" style="display:none">
-      <summary>端末AIのくわしい解説</summary>
-      <div class="card" style="margin-top:8px">
-        <p id="aiExplainText" style="margin:0;line-height:1.8"></p>
-        <p class="scoreNote">端末AI（Gemini Nano）が測定した数値をもとに自動生成した文章です。判定そのものは数値測定で行っています。</p>
+    <div class="stack" id="sourceMenu" role="group" aria-labelledby="sourceMenuTitle" hidden>
+      <div class="head">
+        <h1 id="sourceMenuTitle">写真を追加</h1>
+        <p class="sub" id="sourceMenuWarn" hidden>今の写真はすべて消えます。読み込めなかったときは残ります。</p>
       </div>
-    </details>
-    <details class="foldSec" id="moreFold" style="display:none">
-      <summary>次点と前回との比較</summary>
-      <div class="runner card" id="runnerUp"></div>
-      <div class="compareNote" id="compareNote"></div>
-    </details>
-    </section>
-    <section class="rpage" data-title="似合う色">
-    <div class="card">
-      <h2>あなたに似合う色</h2>
-      <p class="sub" id="paletteSub">—</p>
-      <div class="drapeBox" id="drapeBox" aria-label="顔まわりの色あて試着">
-        <div class="drapeStage" id="drapeStage">
-          <img id="drapeImg" alt="顔まわりの色あてプレビュー">
-        </div>
-        <div class="drapeInfo">
-          <div class="drapeLabel">ドレープ試着</div>
-          <div class="drapeCurrent"><span id="drapeName">—</span><small id="drapeMeta"></small></div>
-          <div class="addHint" id="drapePhotoLabel"></div>
-          <div class="drapeThumbs" id="drapeThumbs"></div>
-          <div class="drapeQuick" id="drapeQuick"></div>
-        </div>
+      <button type="button" class="btn main" id="srcCameraBtn">カメラで撮る</button>
+      <button type="button" class="btn" id="srcAlbumBtn">アルバムから選ぶ</button>
+      <button type="button" class="link" id="srcCancelBtn">やめる</button>
+    </div>
+  </main>
+
+  <!-- カメラ -->
+  <div class="panel" id="cameraPanel" hidden>
+    <div class="head">
+      <h1>楕円に顔を合わせる</h1>
+      <p class="sub">明るい場所で、正面を向きます。</p>
+    </div>
+    <button type="button" class="btn main" id="shootBtn">撮影する</button>
+    <div class="pair">
+      <button type="button" class="btn slim" id="switchCamBtn">前後を切り替える</button>
+      <button type="button" class="btn slim" id="closeCamBtn">やめる</button>
+    </div>
+  </div>
+
+  <!-- 判定中 -->
+  <div class="panel" id="anaPanel" role="status" hidden>
+    <div class="head">
+      <h1>色をあてています</h1>
+      <p id="anaText">肌の色を測っています</p>
+    </div>
+  </div>
+
+  <!-- 結果 -->
+  <section id="result" aria-label="判定の結果" hidden>
+    <div class="panel" id="tabColor" role="tabpanel" aria-labelledby="tabBtnColor">
+      <div class="stale" id="staleBanner" hidden>
+        <p>写真が変わりました。これは前の写真の結果です。</p>
+        <button type="button" class="btn slim" id="staleReanalyzeBtn">新しい写真で判定する</button>
       </div>
-      <p class="sub" style="margin-top:-4px">タップで顔まわりの色を試着＆HEXコードをコピーできます。</p>
-      <div class="palette" id="palette"></div>
-    </div>
-    </section>
-    <section class="rpage" data-title="アドバイス">
-    <div class="card foldCard" id="adviceFold">
-      <h2 class="pageTitle">メイク・ファッション</h2>
-      <div class="cols" style="margin-top:4px">
-        <div class="mini"><h4>メイク</h4><ul id="makeupList"></ul></div>
-      </div>
-      <details class="foldSec" id="fashionFold">
-        <summary>ファッション・小物</summary>
-        <div class="mini"><ul id="fashionList"></ul></div>
-      </details>
-    </div>
-    </section>
-    <section class="rpage" data-title="苦手な色">
-    <div class="card">
-      <h2 class="pageTitle">苦手になりやすい色</h2>
-      <div class="avoid" id="avoidList"></div>
-      <details class="foldSec" id="avoidFold">
-        <summary>気をつけるポイント</summary>
-        <p style="font-size:var(--fs-small);color:var(--muted);margin:8px 0 0;line-height:1.7" id="avoidText"></p>
-      </details>
-    </div>
-    </section>
-    <section class="rpage" data-title="根拠">
-    <div class="card foldCard" id="evidence">
-      <h2 class="pageTitle">くわしい根拠</h2>
       <div>
-        <h3>あなたの肌色サンプル</h3>
-        <div class="sampleBox">
-          <div class="skinChip" id="skinChip"></div>
-          <div><b id="skinHex" style="font-size:var(--fs-h3)">—</b><p style="margin:2px 0 0;color:var(--muted);font-size:var(--fs-small)" id="skinNote">写真から抽出した平均の肌色です</p></div>
-        </div>
-        <div class="diagGrid">
-          <div class="diag"><span>黄み ⇄ 青み</span><b id="diagTone">—</b><div class="bar toneBar"><i id="barTone"></i></div></div>
-          <div class="diag"><span>明るさ</span><b id="diagLight">—</b><div class="bar"><i id="barLight" style="width:50%"></i></div></div>
-          <div class="diag"><span>鮮やかさ</span><b id="diagSat">—</b><div class="bar"><i id="barSat" style="width:50%"></i></div></div>
-        </div>
-        <details class="foldSec" id="moreDiagFold">
-          <summary>もっとくわしい測定</summary>
-          <div class="diagGrid">
-            <div class="diag"><span>血色感（赤み）</span><b id="diagRed">—</b><div class="bar"><i id="barRed" style="width:50%"></i></div></div>
-            <div class="diag"><span>部位ごとの均一さ</span><b id="diagEven">—</b><div class="bar"><i id="barEven" style="width:50%"></i></div></div>
-            <div class="diag"><span>照明の色かぶり</span><b id="diagCast">—</b><div class="bar"><i id="barCast" style="width:0%"></i></div></div>
-          </div>
-          <div class="diagGrid">
-            <div class="diag"><span>髪色（参考）</span><b id="diagHair">—</b><div class="bar"><i id="barHair" style="width:0%"></i></div></div>
-            <div class="diag"><span>瞳の色（参考）</span><b id="diagEye">—</b><div class="bar"><i id="barEye" style="width:0%"></i></div></div>
-            <div class="diag"><span>肌と髪の明るさの差</span><b id="diagContrast">—</b><div class="bar"><i id="barContrast" style="width:0%"></i></div></div>
-          </div>
-          <p class="scoreNote">髪色・瞳の色は参考表示です。判定は肌の測定を中心に行います。</p>
-        </details>
+        <h1 class="typeName" id="resultTitle" tabindex="-1">—</h1>
+        <p id="resultDesc"></p>
+      </div>
+      <div class="swatches" id="palette" role="group" aria-label="顔にあてる色"></div>
+      <div class="nowColor">
+        <div aria-live="polite"><strong id="drapeName">—</strong><span id="drapeMeta"></span></div>
+        <button type="button" class="hex withIcon" id="copyHexBtn"><span id="drapeHex"></span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 00-1-1H5a1 1 0 00-1 1v10a1 1 0 001 1h3"/></svg></button>
+      </div>
+      <div class="pair">
+        <button type="button" class="btn slim" data-set="avoid">苦手な色をあてる</button>
+        <button type="button" class="btn slim" data-set="metal">金と銀をあてる</button>
       </div>
     </div>
-    </section>
-    <section class="rpage" data-title="スコアと近さ">
-    <div class="card">
-      <div>
-        <div class="confWrap">
-          <div class="confRing" role="img" aria-label="判定の手ごたえスコア">
-            <svg viewBox="0 0 72 72" aria-hidden="true"><circle class="ringBg" cx="36" cy="36" r="30"/><circle class="ringFg" id="confRingFg" cx="36" cy="36" r="30"/></svg>
-            <div class="confCenter"><b id="confVal">—</b><small>/ 100</small></div>
-          </div>
-          <div class="confSide">
-            <span class="confTitle">判定の手ごたえスコア</span>
-            <span id="confLabel"></span>
-            <p class="scoreNote">「正解である確率」ではなく、写真の状態と測定のばらつきから見た、今回の判定の安定度を表す相対指標です。</p>
-          </div>
-        </div>
-        <h3 style="margin-top:20px">4シーズンへの近さ</h3>
-        <div class="seasonBars" id="seasonBars"></div>
-        <div class="borderNote" id="borderNote"></div>
+
+    <div class="panel raised" id="tabUse" role="tabpanel" aria-labelledby="tabBtnUse" tabindex="0" hidden>
+      <div class="head">
+        <h1 id="useTitle">—</h1>
+        <p id="paletteSub"></p>
+      </div>
+      <ul class="useList" id="useList"></ul>
+      <div class="head" id="aiAdvice" hidden>
+        <h2>端末AIのアドバイス</h2>
+        <p id="aiAdviceText" style="white-space:pre-line"></p>
       </div>
     </div>
-    </section>
-    <section class="rpage" data-title="AIアドバイス">
-    <div class="card">
-      <h2 class="pageTitle">端末AIのアドバイス</h2>
-      <p id="aiAdviceText" style="margin:0;line-height:1.9;white-space:pre-line">考え中です…</p>
-      <p class="scoreNote">端末AI（Gemini Nano）が、測定した数値をもとに作るアドバイスです。対応していない端末では表示されません。</p>
+
+    <div class="panel raised" id="tabReason" role="tabpanel" aria-labelledby="tabBtnReason" tabindex="0" hidden>
+      <h1 id="reasonTitle">—</h1>
+      <div class="scale"><div class="row"><b>黄みと青み</b><strong id="diagTone">—</strong></div><div class="track t-tone" aria-hidden="true"><i id="barTone"></i></div><div class="row sub"><span>青み</span><span>黄み</span></div></div>
+      <div class="scale"><div class="row"><b>明るさ</b><strong id="diagLight">—</strong></div><div class="track t-light" aria-hidden="true"><i id="barLight"></i></div><div class="row sub"><span>深い</span><span>明るい</span></div></div>
+      <div class="scale"><div class="row"><b>鮮やかさ</b><strong id="diagSat">—</strong></div><div class="track t-sat" aria-hidden="true"><i id="barSat"></i></div><div class="row sub"><span>穏やか</span><span>鮮やか</span></div></div>
+      <div class="head">
+        <div class="row"><b>判定の安定度</b><strong id="confLabel">—</strong></div>
+        <p class="sub">結果は目安です。安定度は、当たる確率ではありません。</p>
+        <p class="sub" id="compareNote" hidden></p>
+      </div>
+      <div class="stack" id="runnerUp" hidden>
+        <p id="runnerText"></p>
+        <button type="button" class="btn slim" id="runnerBtn"></button>
+      </div>
+      <div class="folds">
+        <details id="aiFold" hidden><summary>端末AIの解説</summary><div><p id="aiExplainText"></p><p class="sub">測った値をもとに、端末AIが書いた文章です。</p></div></details>
+        <details><summary>4タイプへの近さ</summary><div id="seasonBars"></div></details>
+        <details><summary>くわしい測定</summary><div>
+          <div class="skin"><i id="skinChip"></i><div><b id="skinHex">—</b><p class="sub" id="skinNote"></p></div></div>
+          <div class="row"><span>頬の赤み</span><b id="diagRed">—</b></div>
+          <div class="row"><span>肌の色のそろい方</span><b id="diagEven">—</b></div>
+          <div class="row"><span>照明の色の補正</span><b id="diagCast">—</b></div>
+          <div class="row"><span>髪の色</span><b id="diagHair">—</b></div>
+          <div class="row"><span>瞳の色</span><b id="diagEye">—</b></div>
+          <div class="row"><span>肌と髪の明るさの差</span><b id="diagContrast">—</b></div>
+          <p class="sub">髪と瞳は参考です。判定は主に肌の色で行います。</p>
+        </div></details>
+        <details><summary>写真の状態</summary><div><ul class="stack" id="qualityList"></ul></div></details>
+      </div>
     </div>
-    </section>
-    <section class="rpage" data-title="写真と保存">
-    <div class="card">
-      <h2 class="pageTitle">写真と保存</h2>
-      <details class="foldSec" id="qualityFold">
-        <summary>写真の品質チェック</summary>
-        <ul class="quality" id="qualityList"></ul>
-      </details>
+
+    <div class="tabs" id="tabs" role="tablist" aria-label="結果の切り替え">
+      <button type="button" role="tab" id="tabBtnColor" aria-controls="tabColor">似合う色</button>
+      <button type="button" role="tab" id="tabBtnUse" aria-controls="tabUse">使い方</button>
+      <button type="button" role="tab" id="tabBtnReason" aria-controls="tabReason">理由</button>
     </div>
-    <div class="resultActions pageActions">
-      <button class="btn btn-ghost btn-small" id="replaceBtn">写真を入れ替える</button>
-      <button class="btn btn-ghost btn-small" id="addMoreBtn">写真を追加する</button>
-    </div>
-    <div class="resultActions saveActions">
-      <button class="btn btn-save" id="saveImgBtn" style="flex:1 1 100%">結果を画像で保存</button>
-      <button class="btn btn-ghost" id="shareBtn" style="min-height:48px">共有する</button>
-      <button class="btn btn-ghost" id="copyTextBtn" style="min-height:48px">テキストでコピー</button>
-    </div>
-    </section>
-    </div>
-    <nav class="rpager" aria-label="結果のページ切り替え">
-      <button type="button" class="btn btn-ghost btn-small" id="rPrev">← 前へ</button>
-      <div class="rdots"><span id="rDots"></span><span id="rPageLabel"></span></div>
-      <button type="button" class="btn btn-ghost btn-small" id="rNext">次へ →</button>
-    </nav>
   </section>
 </div>
 
-<!-- Analyzing cut-in (v1.8.4) -->
-<div id="analyzeOverlay" role="status" aria-label="分析しています">
-  <div class="anaIcon" aria-hidden="true">
-    <svg viewBox="0 0 120 120" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round">
-      <path d="M14 34 V20 a6 6 0 0 1 6-6 h14"/>
-      <path d="M86 14 h14 a6 6 0 0 1 6 6 v14"/>
-      <path d="M106 86 v14 a6 6 0 0 1-6 6 H86"/>
-      <path d="M34 106 H20 a6 6 0 0 1-6-6 V86"/>
-      <g class="anaPulse anaFace">
-        <circle cx="60" cy="50" r="15"/>
-        <path d="M32 96 c4-14 15-21 28-21 s24 7 28 21"/>
-      </g>
-      <g id="anaCheckG" stroke-width="6">
-        <circle cx="60" cy="60" r="34" pathLength="100"/>
-        <path d="M43 61 l12 12 l23-25" pathLength="100"/>
-      </g>
-    </svg>
-    <div class="anaScan"></div>
-    <div class="anaBurst" aria-hidden="true"><i style="--dx:0px;--dy:-64px"></i><i style="--dx:45px;--dy:-45px"></i><i style="--dx:64px;--dy:0px"></i><i style="--dx:45px;--dy:45px"></i><i style="--dx:0px;--dy:64px"></i><i style="--dx:-45px;--dy:45px"></i><i style="--dx:-64px;--dy:0px"></i><i style="--dx:-45px;--dy:-45px"></i></div>
-  </div>
-  <div>
-    <div id="anaText">肌の色を分析しています</div>
-    <div class="anaDots" aria-hidden="true"><i class="on"></i><i></i><i></i></div>
-  </div>
-</div>
-
-<!-- Help -->
-<dialog id="helpDialog" aria-labelledby="helpTitle">
-  <div class="helpInner">
-    <div class="helpHead">
-      <h2 id="helpTitle">ヘルプ</h2>
-      <button type="button" class="btn btn-ghost btn-small" id="helpCloseBtn">閉じる</button>
-    </div>
-
-    <h3>判定のしくみ</h3>
-    <div class="steps">
-      <div class="step"><span class="num">1</span><div><b>顔を検出して部位別に測る</b><p>目・口・髪を避け、額と両頬・あご・鼻まわりの肌だけを部位ごとにサンプリングします。</p></div></div>
-      <div class="step"><span class="num">2</span><div><b>照明の色かぶりを補正</b><p>蛍光灯の青み・電球の黄みなど、写真全体の色の偏りを推定して打ち消してから測ります。</p></div></div>
-      <div class="step"><span class="num">3</span><div><b>Lab色空間で測定</b><p>RGBではなく人の目に沿ったLab色空間で、黄み⇄青みの軸（b*）・明るさ（L*）・鮮やかさ（C*）を測ります。</p></div></div>
-      <div class="step"><span class="num">4</span><div><b>外れ値を除去</b><p>影・白とび・チークなど偏ったピクセルを中央値とtrimmed平均で除外し、部位同士が食い違えばその部位を外します。</p></div></div>
-      <div class="step"><span class="num">5</span><div><b>4シーズンへの近さで分類する</b><p>4シーズンそれぞれへの近さの目安と、判定の安定度（手ごたえスコア）を表示。中間寄りならその旨と次点も正直に伝えます。</p></div></div>
-    </div>
-
-    <h3>正確に撮るコツ</h3>
-    <ul class="tips">
-      <li>窓辺などの自然光で、顔に影が入らないように撮る</li>
-      <li>美肌フィルター・色補正アプリはOFFにする</li>
-      <li>ファンデーションは薄め、またはノーメイクが理想</li>
-      <li>白い壁を背景にすると、色かぶりを防げる</li>
-      <li>髪で顔が隠れず、額と頬が見えている写真を選ぶ</li>
-    </ul>
-
-    <h3>写真とプライバシー</h3>
-    <p>写真は端末の中だけで処理され、外に送られることはありません。サーバーへの送信や保存は行いません。結果を画像で保存・共有する場合も、生成は端末内で行われます。</p>
-
-    <h3>注意</h3>
-    <p>本診断は目安です。照明や写真の状態で結果は変わります。プロの対面診断の代わりにはなりません。結果が僅差の場合は、もう一つの候補もあわせて表示します。</p>
-
-    <h3>端末AIの解説（アプリ版のみ）</h3>
-    <p>対応端末では、端末内のAI（Gemini Nano）が測定値をもとに「くわしい解説」を自動で書きます。状態の確認とモデルの準備はここからだけ行えます。</p>
-    <p id="aiDiagStatus" style="font-weight:700">状態：未確認</p>
-    <div style="display:flex;flex-wrap:wrap;gap:8px;margin:10px 0">
-      <button type="button" class="btn btn-ghost btn-small" id="aiDiagCheckBtn">状態を確認</button>
-      <button type="button" class="btn btn-ghost btn-small" id="aiDiagPrepBtn">モデルを準備</button>
-      <button type="button" class="btn btn-ghost btn-small" id="aiDiagTryBtn">生成を試す</button>
-    </div>
-    <p id="aiDiagDetail" class="scoreNote" style="white-space:pre-wrap;word-break:break-word"></p>
-
-    <div style="margin-top:24px">
-      <button type="button" class="btn btn-primary" id="replayObBtn" style="width:100%">はじめの案内をもう一度見る</button>
-    </div>
+<dialog id="shareDialog" aria-labelledby="shareTitle">
+  <div class="sheet">
+    <h1 id="shareTitle">結果を残す</h1>
+    <p class="sub">画像に顔写真は入りません。</p>
+    <button type="button" class="btn main" id="saveImgBtn">画像で保存</button>
+    <button type="button" class="btn" id="shareBtn">共有する</button>
+    <button type="button" class="btn" id="copyTextBtn">文字でコピー</button>
+    <button type="button" class="link" id="shareCloseBtn">閉じる</button>
   </div>
 </dialog>
 
-<!-- Onboarding (11 pages, 1 page = 1 message) -->
+<dialog id="helpDialog" aria-labelledby="helpTitle">
+  <div class="helpHead">
+    <h1 id="helpTitle">ヘルプ</h1>
+    <button type="button" class="icon" id="helpCloseBtn" aria-label="閉じる"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <div class="helpBody">
+    <h2>正確に撮るコツ</h2>
+    <ul>
+      <li>窓辺などの自然光で、顔に影が入らないように撮る</li>
+      <li>美肌フィルターや色補正は切る</li>
+      <li>ファンデーションは薄め、またはノーメイク</li>
+      <li>白い壁を背景にする</li>
+      <li>額と頬に髪がかからないようにする</li>
+    </ul>
+
+    <h2>布の位置がずれたとき</h2>
+    <p>「似合う色」の画面で、写真を指で動かして合わせます。キーボードでは、写真を選んで矢印キーを押します。</p>
+
+    <h2>判定のしくみ</h2>
+    <ol>
+      <li>目・口・髪を避けて、額、頬、あご、鼻まわりの肌の色を測ります。</li>
+      <li>蛍光灯の青みや電球の黄みを打ち消します。</li>
+      <li>黄みと青み、明るさ、鮮やかさを調べます。</li>
+      <li>影や白とびなど、かたよった部分を除きます。</li>
+      <li>4つのタイプのどれに近いかを出します。</li>
+    </ol>
+
+    <h2>写真の扱い</h2>
+    <p>写真は端末の中だけで使い、外には送りません。保存や共有の画像も端末の中で作ります。</p>
+
+    <h2>注意</h2>
+    <p>結果は目安です。照明や写真で変わります。プロの対面診断の代わりにはなりません。</p>
+
+    <h2>端末AIの解説（アプリ版のみ）</h2>
+    <p>対応する端末では、測った値をもとに端末内のAI（Gemini Nano）が解説を書きます。準備はここから行います。</p>
+    <p id="aiDiagStatus"><b>状態：未確認</b></p>
+    <button type="button" class="btn slim" id="aiDiagCheckBtn">状態を確認</button>
+    <button type="button" class="btn slim" id="aiDiagPrepBtn">モデルを準備</button>
+    <button type="button" class="btn slim" id="aiDiagTryBtn">生成を試す</button>
+    <p id="aiDiagDetail" class="sub"></p>
+
+    <button type="button" class="btn main" id="replayObBtn">はじめの案内をもう一度見る</button>
+  </div>
+</dialog>
+
+<!-- はじめの案内（11ページ、1ページ1メッセージ）。data-cloths は奥から手前の布の色 -->
 <div id="obOverlay" role="dialog" aria-modal="true" aria-label="はじめの案内">
-  <div class="obTop">
-    <button type="button" class="obNavBtn" id="obBackBtn">← もどる</button>
-    <div class="obDots" id="obDots" aria-hidden="true"></div>
-    <button type="button" class="obNavBtn ghost" id="obSkipBtn">スキップ</button>
-  </div>
-  <div class="obStage" id="obStage">
-    <!-- 1 Hook -->
-    <section class="obPage" data-ob="1" aria-label="ようこそ">
-      <div class="obVisual"><div class="splitCircle obFloat" aria-hidden="true"></div></div>
-      <h2>似合う色が分かると、朝の迷いが減ります</h2>
-      <p class="obSub">リップや服の色選びが、ぐっと楽になります。</p>
-    </section>
-    <!-- 2 Choice -->
-    <section class="obPage" data-ob="2" aria-label="質問">
-      <h2>色選びで、いちばん近いのは？</h2>
-      <div class="obChoices" role="group" aria-label="悩みや希望の選択肢">
-        <button type="button" class="obChoice" data-choice="lip"><span class="dot" style="background:var(--ob-c-lip)"></span>リップの色がしっくりこない</button>
-        <button type="button" class="obChoice" data-choice="clothes"><span class="dot" style="background:var(--ob-c-summer1)"></span>服の色で顔がくすんで見える</button>
-        <button type="button" class="obChoice" data-choice="metal"><span class="dot" style="background:var(--ob-c-metal)"></span>金と銀、どっちが似合う？</button>
-        <button type="button" class="obChoice" data-choice="unknown"><span class="dot" style="background:var(--ob-c-unknown)"></span>まだわからない</button>
-      </div>
-    </section>
-    <!-- 3 Match -->
-    <section class="obPage" data-ob="3" aria-label="あなたへの案内">
-      <div class="obVisual"><div class="lockBadge obPop" style="background:var(--warm-bg);color:var(--warm)" aria-hidden="true"><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6L9 17l-5-5"/></svg></div></div>
-      <h2 id="obMatchTitle">そんなあなたに、このアプリがぴったりです</h2>
-      <p class="obSub" id="obMatchSub">写真の色を実測して、イエベ／ブルベの傾向を出します。</p>
-    </section>
-    <!-- 4 Identity -->
-    <section class="obPage" data-ob="4" aria-label="このアプリについて">
-      <div class="obVisual"><div class="faceMock obFloat" aria-hidden="true"><span></span></div></div>
-      <h2>写真1枚で、イエベ／ブルベを判定します</h2>
-      <p class="obSub">顔写真の肌の色を測って、4つのタイプから判定します。</p>
-    </section>
-    <!-- 5 Value: reasons -->
-    <section class="obPage" data-ob="5" aria-label="根拠もついてきます">
-      <div class="obVisual"><div class="obBars obPop" aria-hidden="true">
-        <div class="obBarRow"><span style="width:64px">黄み⇄青み</span><span class="bar"><i style="width:68%"></i></span></div>
-        <div class="obBarRow"><span style="width:64px">明るさ</span><span class="bar"><i style="width:55%"></i></span></div>
-        <div class="obBarRow"><span style="width:64px">鮮やかさ</span><span class="bar"><i style="width:42%"></i></span></div>
-      </div></div>
-      <h2>結果には「なぜそう言えるか」の根拠もついてきます</h2>
-      <p class="obSub">測った値をもとに、理由を言葉でお伝えします。</p>
-    </section>
-    <!-- 6 Value: privacy (quiet page) -->
-    <section class="obPage" data-ob="6" aria-label="写真の扱いについて">
-      <div class="obVisual"><div class="lockBadge" aria-hidden="true"><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg></div></div>
-      <h2>写真は端末の中だけ。外には送りません</h2>
-    </section>
-    <!-- 7 Step 1 -->
-    <section class="obPage" data-ob="7" aria-label="ステップ1">
-      <div class="obVisual"><div class="stepBadge obPop" aria-hidden="true">1</div></div>
-      <h2>まずは撮る</h2>
-      <p class="obSub">自然光・正面・ノーメイクがコツです。</p>
-    </section>
-    <!-- 8 Step 2 -->
-    <section class="obPage" data-ob="8" aria-label="ステップ2">
-      <div class="obVisual"><div class="stepBadge obPop" aria-hidden="true">2</div></div>
-      <h2>判定は、ボタンひとつ</h2>
-    </section>
-    <!-- 9 Step 3 -->
-    <section class="obPage" data-ob="9" aria-label="ステップ3">
-      <div class="obVisual"><div class="obSwatches obFloat" aria-hidden="true"><i style="background:var(--ob-c-peach)"></i><i style="background:var(--ob-c-canary)"></i><i style="background:var(--ob-c-mint)"></i><i style="background:var(--ob-c-coral)"></i></div></div>
-      <h2>最後に、似合う色を見る</h2>
-      <p class="obSub">あなたに合う色を、パレットでお見せします。</p>
-    </section>
-    <!-- 10 Try: guess your type -->
-    <section class="obPage" data-ob="10" aria-label="試し操作">
-      <h2>あなたのタイプは、どれでしょう</h2>
-      <p class="obSub">気になるタイプをタップしてみてください。本当の判定は写真で出します。</p>
-      <div class="obTiles" role="group" aria-label="4タイプの色タイル">
-        <button type="button" class="obTile" data-tile="spring" style="background:linear-gradient(135deg,var(--ob-c-spring1),var(--ob-c-spring3))">イエベ春<small>明るく鮮やか</small></button>
-        <button type="button" class="obTile" data-tile="summer" style="background:linear-gradient(135deg,var(--ob-c-summer1),var(--ob-c-summer3))">ブルベ夏<small>優しく涼しげ</small></button>
-        <button type="button" class="obTile" data-tile="autumn" style="background:linear-gradient(135deg,var(--ob-c-autumn1),var(--ob-c-autumn3))">イエベ秋<small>深く落ち着いた</small></button>
-        <button type="button" class="obTile" data-tile="winter" style="background:linear-gradient(135deg,var(--ob-c-winter1),var(--ob-c-winter2))">ブルベ冬<small>鮮やかでシャープ</small></button>
-      </div>
-    </section>
-    <!-- 11 Connect -->
-    <section class="obPage" data-ob="11" aria-label="さあ始めましょう">
-      <div class="obVisual"><div class="confetti" aria-hidden="true"><i style="left:12px;top:18px;background:var(--ob-c-spring2)"></i><i style="left:52px;top:6px;background:var(--ob-c-canary);animation-delay:.4s"></i><i style="left:96px;top:22px;background:var(--ob-c-mint);animation-delay:.8s"></i><i style="left:132px;top:8px;background:var(--ob-c-summer3);animation-delay:.2s"></i><i style="left:70px;top:52px;background:var(--ob-c-summer2);animation-delay:.6s"></i><i style="left:26px;top:66px;background:var(--ob-c-turquoise);animation-delay:1s"></i><i style="left:118px;top:64px;background:var(--ob-c-coral);animation-delay:.5s"></i></div></div>
-      <h2>さっそく撮ってみましょう</h2>
-    </section>
-  </div>
-  <div class="obFoot">
-    <p class="obPraise" id="obPraise" role="status" aria-live="polite"></p>
-    <div class="obCtas" id="obCtas" hidden>
-      <button type="button" class="btn btn-primary obNext" id="obCameraBtn">カメラで撮る</button>
-      <button type="button" class="btn btn-ghost obNext" id="obPickBtn">アルバムから選ぶ</button>
+  <div class="ob">
+    <div class="stage" id="obStage"></div>
+    <div class="bar">
+      <button type="button" class="icon" id="obBackBtn" aria-label="もどる"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <span class="obDots" id="obDots" role="img"></span>
+      <button type="button" class="textBtn" id="obSkipBtn">スキップ</button>
     </div>
-    <button type="button" class="btn btn-primary obNext" id="obNextBtn">つぎへ</button>
+    <div class="panel" id="obPanel">
+      <section class="obPage" data-ob="1" data-cloths="#304FFE #8A8B4A #A8C3E0 #FF8A5B plain">
+        <div class="head"><h1>似合う色を、<br>顔にあてて見つける</h1><p class="sub">リップや服の色選びが、楽になります。</p></div>
+      </section>
+      <section class="obPage" data-ob="2" data-cloths="plain">
+        <h1>色選びで、いちばん近いのは？</h1>
+        <div class="obChoices" role="group" aria-label="悩みや希望">
+          <button type="button" class="obChoice" data-choice="lip">リップの色がしっくりこない</button>
+          <button type="button" class="obChoice" data-choice="clothes">服の色で顔がくすんで見える</button>
+          <button type="button" class="obChoice" data-choice="metal">金と銀、どっちが似合う？</button>
+          <button type="button" class="obChoice" data-choice="unknown">まだわからない</button>
+        </div>
+      </section>
+      <section class="obPage" data-ob="3" data-cloths="#D8A7B1 plain">
+        <div class="head"><h1 id="obMatchTitle">このアプリの出番です</h1><p id="obMatchSub">写真の色を測って、似合う色の方向を出します。</p></div>
+      </section>
+      <section class="obPage" data-ob="4" data-cloths="plain">
+        <div class="head"><h1>写真1枚で、イエベかブルベかが分かります</h1><p>肌の色を測って、4つのタイプから選びます。</p></div>
+      </section>
+      <section class="obPage" data-ob="5" data-cloths="#A8C3E0 plain">
+        <h1>「なぜそうなのか」も分かります</h1>
+        <div class="scale" aria-hidden="true"><div class="track t-tone"><i style="left:36%"></i></div><div class="row sub"><span>青み</span><span>黄み</span></div></div>
+      </section>
+      <section class="obPage" data-ob="6" data-cloths="plain">
+        <h1>写真は端末の中だけ。外には送りません</h1>
+      </section>
+      <section class="obPage" data-ob="7" data-cloths="plain">
+        <div class="head"><h1>1. まずは撮る</h1><p>窓のそばで、正面から。ノーメイクがおすすめです。</p></div>
+      </section>
+      <section class="obPage" data-ob="8" data-cloths="#304FFE #8A8B4A #A8C3E0">
+        <div class="head"><h1>2. 判定ボタンを押す</h1><p>4タイプの色を、順にあてて比べます。</p></div>
+      </section>
+      <section class="obPage" data-ob="9" data-cloths="#B8A9D1">
+        <div class="head"><h1>3. 似合う色を見る</h1><p>自分の顔に、好きなだけ色をあてられます。</p></div>
+      </section>
+      <section class="obPage" data-ob="10" data-cloths="plain">
+        <div class="head"><h1>あなたのタイプは、どれでしょう</h1><p class="sub">タップすると、布の色が変わります。</p></div>
+        <div class="pair" role="group" aria-label="4つのタイプ">
+          <button type="button" class="obTile" data-tile="#FF8A5B" style="background:#FF8A5B;color:#1B1B1C">イエベ春<small>明るく鮮やか</small></button>
+          <button type="button" class="obTile" data-tile="#A8C3E0" style="background:#A8C3E0;color:#1B1B1C">ブルベ夏<small>優しく涼しげ</small></button>
+          <button type="button" class="obTile" data-tile="#8A8B4A" style="background:#8A8B4A;color:#1B1B1C">イエベ秋<small>深く落ち着いた</small></button>
+          <button type="button" class="obTile" data-tile="#304FFE" style="background:#304FFE;color:#fff">ブルベ冬<small>鮮やかでシャープ</small></button>
+        </div>
+      </section>
+      <section class="obPage" data-ob="11" data-cloths="#304FFE #8A8B4A #A8C3E0 #FF8A5B plain">
+        <h1>さっそく撮ってみましょう</h1>
+      </section>
+      <div class="grow"></div>
+      <p class="obPraise" id="obPraise" role="status" aria-live="polite"></p>
+      <button type="button" class="btn main" id="obNextBtn">つぎへ</button>
+      <div class="stack" id="obCtas" hidden>
+        <button type="button" class="btn main" id="obCameraBtn">カメラで撮る</button>
+        <button type="button" class="btn" id="obPickBtn">アルバムから選ぶ</button>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -936,146 +485,293 @@
 
 <script>
 (function(){
-  var dropZone=document.getElementById('dropZone');
-  var errorBox=document.getElementById('errorBox');
-  function showError(msg){ errorBox.textContent=msg; errorBox.style.display='block'; }
-  function hideError(){ errorBox.style.display='none'; }
+  function $(id){ return document.getElementById(id); }
+  function each(list,fn){ Array.prototype.forEach.call(list,fn); }
 
-  var dropInner=document.getElementById('dropInner');
-  var emptyState=document.getElementById('emptyState');
-  var previewWrap=document.getElementById('previewWrap');
-  var previewImg=document.getElementById('previewImg');
-  var previewBox=document.getElementById('previewBox');
-  var fileNameEl=document.getElementById('fileName');
-  var analyzeBtn=document.getElementById('analyzeBtn');
-  var changeBtn=document.getElementById('changeBtn');
-  var addBtn=document.getElementById('addBtn');
-  var addHint=document.getElementById('addHint');
-  var entryActions=document.getElementById('entryActions');
-  var limitNote=document.getElementById('limitNote');
-  var sourceMenu=document.getElementById('sourceMenu');
-  var sourceMenuTitle=document.getElementById('sourceMenuTitle');
-  var sourceMenuWarn=document.getElementById('sourceMenuWarn');
-  var cameraBtn=document.getElementById('cameraBtn');
-  var pickBtn=document.getElementById('pickBtn');
-  var thumbsEl=document.getElementById('thumbs');
-  var result=document.getElementById('result');
-  var heroEl=document.querySelector('.hero');
-  var mainEl=document.querySelector('.main');
-  var viewResultBtn=document.getElementById('viewResultBtn');
-  var staleBanner=document.getElementById('staleBanner');
-  var toastEl=document.getElementById('toast');
-  var toastTimer=null;
-  function toast(msg){ if(!toastEl) return; toastEl.textContent=msg; toastEl.classList.add('show'); clearTimeout(toastTimer); toastTimer=setTimeout(function(){ toastEl.classList.remove('show'); },2400); }
+  /* ---------- 布と写真の舞台（はじめの案内と本体で共用） ----------
+     写真のあごの位置を、布の襟ぐりに合わせる。布の形は、首の中心を原点、
+     顔の幅120を単位とした1つの形で、位置と大きさは transform だけで変える。 */
+  var SVGNS='http://www.w3.org/2000/svg';
+  var CLOTH_D='M-3000 58H-130C-105 58 -85 34 -51 0C-39 58 39 58 51 0C85 34 105 58 130 58H3000V4000H-3000Z';
+  var FOLD_D='M-51 0C-47 20 -39 33 -26 40C-40 39 -52 28 -57 6ZM51 0C47 20 39 33 26 40C40 39 52 28 57 6Z';
+  var CLOTH_GAP=16;
+  function svgEl(name,attrs){
+    var e=document.createElementNS(SVGNS,name);
+    Object.keys(attrs||{}).forEach(function(k){ e.setAttribute(k,attrs[k]); });
+    return e;
+  }
+  function Stage(el){
+    this.el=el;
+    this.win=document.createElement('div'); this.win.className='win';
+    this.svg=svgEl('svg',{'aria-hidden':'true'});
+    this.svg.innerHTML='<defs><linearGradient id="'+el.id+'Gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F7E09E"/><stop offset=".55" stop-color="#D4A438"/><stop offset="1" stop-color="#C08F2C"/></linearGradient><linearGradient id="'+el.id+'Silver" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F3F6FA"/><stop offset=".55" stop-color="#BCC6D4"/><stop offset="1" stop-color="#97A2B1"/></linearGradient></defs>';
+    this.oval=svgEl('ellipse',{'class':'oval'});
+    this.svg.appendChild(this.oval);
+    el.appendChild(this.win); el.appendChild(this.svg);
+    this.layers=[]; this.shot=null; this.state=null;
+  }
+  Stage.prototype.setShot=function(src){
+    if(!src){ if(this.shot){ this.shot.remove(); this.shot=null; } return; }
+    if(this.shot && this.shot.getAttribute('src')===src) return;
+    if(this.shot) this.shot.remove();
+    this.shot=document.createElement('img');
+    this.shot.className='shot'; this.shot.alt=''; this.shot.draggable=false; this.shot.src=src;
+    this.win.appendChild(this.shot);
+  };
+  Stage.prototype.fillOf=function(c){
+    if(c==='plain') return 'var(--cloth)';
+    if(c==='gold') return 'url(#'+this.el.id+'Gold)';
+    if(c==='silver') return 'url(#'+this.el.id+'Silver)';
+    return c;
+  };
+  /* cloths: 奥から手前の順。新しい布は下から来て、いらない布は下へ去る */
+  Stage.prototype.setCloths=function(cloths){
+    var self=this, H=this.el.clientHeight||900;
+    while(this.layers.length>cloths.length){
+      (function(g){
+        g.style.transform='translate('+self.cx+'px,'+(H+80)+'px) scale('+(self.s||1)+')';
+        setTimeout(function(){ g.remove(); },480);
+      })(this.layers.pop());
+    }
+    cloths.forEach(function(c,i){
+      var g=self.layers[i];
+      if(!g){
+        g=svgEl('g',{'class':'layer'});
+        g.appendChild(svgEl('path',{'class':'body',d:CLOTH_D}));
+        g.appendChild(svgEl('path',{'class':'fold',d:FOLD_D}));
+        g.style.transform='translate('+(self.cx||0)+'px,'+(H+80)+'px) scale('+(self.s||1)+')';
+        self.svg.appendChild(g);
+        self.layers.push(g);
+        g.getBoundingClientRect(); // 下にある状態を一度確定させてから上げる
+      }
+      g.firstChild.style.fill=self.fillOf(c);
+    });
+  };
+  /* o: {contentTop, img:{w,h}, face:{cx,chin,w,dx,dy}, reserve, cover, oval, clip, video} */
+  Stage.prototype.layout=function(o){
+    var W=this.el.clientWidth, H=this.el.clientHeight;
+    if(!W||!H) return;
+    var n=Math.max(o.reserve||0,this.layers.length,1), lift=CLOTH_GAP*(n-1);
+    var TOP=o.headroom||52;
+    // あごの高さ = contentTop - lift - 4 - 27*s、頭のてっぺん = あご - 1.4*顔幅
+    var fw=Math.min(W*0.5, 230, (o.contentTop-lift-4-TOP)/1.63);
+    fw=Math.max(56,fw);
+    var cx=W/2, k=1;
+    if(o.img){
+      k=fw/o.face.w;
+      if(o.cover){
+        var chinY0=o.contentTop-lift-4-fw*0.225;
+        var need=Math.max(W/o.img.w, chinY0/Math.max(1,o.face.chin));
+        k=Math.min(Math.max(k,need),k*1.35);
+        fw=k*o.face.w;
+        // 写真の端が見えないところまで、中心を左右に寄せる
+        cx=Math.min(Math.max(cx, W-(o.img.w-o.face.cx)*k), o.face.cx*k);
+        cx=Math.min(Math.max(cx,W*0.36),W*0.64);
+      }
+    }
+    var s=fw/120;
+    var front=o.contentTop-58*s-4, back=front-lift, chinY=back+31*s;
+    this.s=s; this.cx=cx; this.k=k;
+    this.layers.forEach(function(g,i){
+      g.style.transform='translate('+cx+'px,'+(back+i*CLOTH_GAP)+'px) scale('+s+')';
+    });
+    if(o.img && this.shot){
+      var x=cx-(o.face.cx-(o.face.dx||0))*k, y=chinY-(o.face.chin-(o.face.dy||0))*k;
+      this.shot.style.transform='translate('+x+'px,'+y+'px) scale('+(o.img.w*k/W)+')';
+      if(o.clip!==false){
+        var l=Math.max(0,x), t=Math.max(0,y), r=Math.max(0,W-(x+o.img.w*k));
+        this.win.style.clipPath='inset('+t+'px '+r+'px 0px '+l+'px round '+((l>1||r>1||t>1)?16:0)+'px)';
+      }
+    }
+    if(!o.img) this.win.style.clipPath='';
+    this.oval.style.display=o.oval?'':'none';
+    if(o.oval){
+      var ry=fw*0.7;
+      this.oval.setAttribute('class','oval '+o.oval);
+      this.oval.setAttribute('cx',cx); this.oval.setAttribute('cy',chinY-ry);
+      this.oval.setAttribute('rx',fw*0.53); this.oval.setAttribute('ry',ry);
+    }
+    this.faceMid=chinY-fw*0.7;
+    if(o.video) o.video.style.height=Math.max(0,o.contentTop)+'px';
+  };
+
+  /* 色つきの布に載せる文字の色。コントラスト4.5以上になる濃淡を選ぶ */
+  function relLum(hex){
+    var v=[1,3,5].map(function(i){ var c=parseInt(hex.substr(i,2),16)/255; return c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4); });
+    return 0.2126*v[0]+0.7152*v[1]+0.0722*v[2];
+  }
+  function inkFor(hex){
+    var l=relLum(hex);
+    if((l+0.05)/(relLum('#1B1B1C')+0.05)>=4.5) return '#1B1B1C';
+    return 1.05/(l+0.05)>=4.5?'#FFFFFF':'#000000';
+  }
+  function paintOn(el,cloth){
+    var names=['--ink','--sub','--cloth'];
+    if(!cloth||cloth==='plain'){ names.forEach(function(n){ el.style.removeProperty(n); }); el.style.color=''; return; }
+    var ink=(cloth==='gold'||cloth==='silver')?'#1B1B1C':inkFor(cloth);
+    el.style.setProperty('--ink',ink); el.style.setProperty('--sub',ink);
+    el.style.setProperty('--cloth',ink==='#FFFFFF'?'#1B1B1C':'#FFFFFF');
+    el.style.color=ink;
+  }
+  window._pccStage={Stage:Stage,paintOn:paintOn};
+
+  var app=$('app'), stageEl=$('stage'), stage=new Stage(stageEl);
+  var camVideo=document.createElement('video');
+  camVideo.id='camVideo'; camVideo.autoplay=true; camVideo.muted=true; camVideo.hidden=true;
+  camVideo.setAttribute('playsinline',''); camVideo.setAttribute('aria-label','カメラの映像');
+  stageEl.insertBefore(camVideo,stage.svg);
+
+  var errorBox=$('errorBox'), photoPanel=$('photoPanel'), cameraPanel=$('cameraPanel'), anaPanel=$('anaPanel');
+  var emptyState=$('emptyState'), readyState=$('readyState'), sourceMenu=$('sourceMenu');
+  var analyzeBtn=$('analyzeBtn'), changeBtn=$('changeBtn'), addBtn=$('addBtn'), addHint=$('addHint');
+  var thumbsEl=$('thumbs'), result=$('result'), viewResultBtn=$('viewResultBtn'), staleBanner=$('staleBanner');
+  var toastEl=$('toast'), toastTimer=null;
+
+  function showError(msg){ errorBox.textContent=msg; errorBox.hidden=false; relayout(); }
+  function hideError(){ if(!errorBox.hidden){ errorBox.hidden=true; relayout(); } }
+  function toast(msg){ toastEl.textContent=msg; toastEl.classList.add('show'); clearTimeout(toastTimer); toastTimer=setTimeout(function(){ toastEl.classList.remove('show'); },2400); }
   function copyText(text,msg){
     function done(){ toast(msg||'コピーしました'); }
     function fallback(){
       var ta=document.createElement('textarea'); ta.value=text; ta.style.position='fixed'; ta.style.opacity='0';
-      document.body.appendChild(ta); ta.select();
-      try{ document.execCommand('copy'); done(); }catch(e){ toast('コピーできませんでした'); }
-      document.body.removeChild(ta);
+      var host=document.querySelector('dialog[open]')||document.body;
+      host.appendChild(ta); ta.select();
+      try{ document.execCommand('copy')?done():toast('コピーできませんでした'); }catch(e){ toast('コピーできませんでした'); }
+      host.removeChild(ta);
     }
     if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(text).then(done).catch(fallback); }
     else fallback();
   }
-  var hasResult=false, prevSummary=null, lastRes=null, isAnalyzing=false;
-  var photoVersion=0, resultPhotoVersion=-1;
-  function bumpPhotoVersion(){ photoVersion++; }
-  var currentView='photo', pushedResultEntry=false, pendingPhotoMode=null, pendingFocusAnalyze=false, savedPhotoScroll=0;
-  function isStale(){ return hasResult && photoVersion!==resultPhotoVersion; }
-  function syncStaleUI(){
-    if(staleBanner) staleBanner.style.display=isStale()?'block':'none';
-    if(viewResultBtn){
-      viewResultBtn.style.display=(hasResult && photos.length>0)?'inline-flex':'none';
-      viewResultBtn.textContent=isStale()?'前回の結果を見る →（写真が変更されています）':'前回の結果を見る →';
-    }
-  }
-  /* Result pager (v1.8.0): the result is split into no-scroll pages */
-  var rpageEls=[], rIdx=0;
-  function buildRDots(){
-    var dots=document.getElementById('rDots'); if(!dots) return;
-    dots.innerHTML='';
-    rpageEls.forEach(function(pg,i){
-      var b=document.createElement('button'); b.type='button'; b.className='rdot';
-      b.setAttribute('aria-label',(pg.getAttribute('data-title')||'')+'のページへ');
-      b.addEventListener('click',function(){ showRPage(i); });
-      dots.appendChild(b);
-    });
-  }
-  function showRPage(i){
-    if(!rpageEls.length) return;
-    rIdx=Math.max(0,Math.min(rpageEls.length-1,i));
-    rpageEls.forEach(function(pg,j){ pg.classList.toggle('active', j===rIdx); });
-    var dots=document.getElementById('rDots');
-    if(dots){ Array.prototype.forEach.call(dots.children,function(d,j){ d.classList.toggle('active', j===rIdx); }); }
-    var lbl=document.getElementById('rPageLabel');
-    if(lbl) lbl.textContent=(rIdx+1)+'/'+rpageEls.length;
-    var pv=document.getElementById('rPrev'), nx=document.getElementById('rNext');
-    if(pv) pv.disabled=(rIdx===0);
-    if(nx) nx.disabled=(rIdx===rpageEls.length-1);
-  }
-  rpageEls=Array.prototype.slice.call(document.querySelectorAll('.rpage'));
-  buildRDots(); showRPage(0);
-  var rPrevBtn=document.getElementById('rPrev'), rNextBtn=document.getElementById('rNext');
-  if(rPrevBtn) rPrevBtn.addEventListener('click',function(){ showRPage(rIdx-1); });
-  if(rNextBtn) rNextBtn.addEventListener('click',function(){ showRPage(rIdx+1); });
-  var rpSwipeEl=document.getElementById('rpages'), rpSwipeX=null;
-  if(rpSwipeEl){
-    rpSwipeEl.addEventListener('touchstart',function(e){ rpSwipeX=e.changedTouches[0].clientX; },{passive:true});
-    rpSwipeEl.addEventListener('touchend',function(e){
-      if(rpSwipeX===null) return;
-      var dx=e.changedTouches[0].clientX-rpSwipeX; rpSwipeX=null;
-      if(Math.abs(dx)>48) showRPage(rIdx+(dx<0?1:-1));
-    },{passive:true});
-  }
-  function showResultView(push){
-    if(!hasResult || !photos.length) return;
-    if(currentView!=='result') savedPhotoScroll=window.scrollY||0;
-    currentView='result';
-    heroEl.style.display='none';
-    mainEl.style.display='none';
-    result.classList.add('show');
-    showRPage(0);
-    window.scrollTo(0,0);
-    var rt=document.getElementById('resultTitle');
-    if(rt){ rt.setAttribute('tabindex','-1'); try{ rt.focus({preventScroll:true}); }catch(e){} }
-    if(push && !pushedResultEntry){ try{ history.pushState({pccView:'result'},''); pushedResultEntry=true; }catch(e){} }
-    syncStaleUI();
-  }
-  function showPhotoView(mode){
-    currentView='photo';
-    result.classList.remove('show');
-    heroEl.style.display='';
-    mainEl.style.display='';
-    window.scrollTo(0,savedPhotoScroll);
-    if(mode) openSourceMenu(mode);
-    if(pendingFocusAnalyze){ pendingFocusAnalyze=false; focusAnalyze(); }
-    syncStaleUI();
-  }
-  function leaveResultView(mode){
-    pendingPhotoMode=mode||null;
-    if(pushedResultEntry){ history.back(); }
-    else{ var m=pendingPhotoMode; pendingPhotoMode=null; showPhotoView(m); }
-  }
-  window.addEventListener('popstate',function(){
-    if(currentView==='result'){
-      pushedResultEntry=false;
-      var m=pendingPhotoMode; pendingPhotoMode=null;
-      showPhotoView(m);
-    }
-  });
-  function focusAnalyze(){
-    if(analyzeBtn.disabled) return;
-    analyzeBtn.scrollIntoView({behavior:'smooth',block:'center'});
-    analyzeBtn.classList.remove('btn-pulse'); void analyzeBtn.offsetWidth; analyzeBtn.classList.add('btn-pulse');
-    setTimeout(function(){ analyzeBtn.classList.remove('btn-pulse'); },1800);
-  }
 
   var MAX_PHOTOS=3;
-  var photos=[]; // {url, isBlobUrl, img, name, facePos}
-  var pendingLoads=0;
-  var loadGeneration=0;
-  var activeIdx=0;
+  var photos=[]; // {url, isBlobUrl, img, name, face:{cx,chin,w,dx,dy}}
+  var pendingLoads=0, loadGeneration=0, activeIdx=0;
+  var hasResult=false, prevSummary=null, lastRes=null, isAnalyzing=false;
+  var photoVersion=0, resultPhotoVersion=-1;
+  var view='photo', tab='color', menuOpen=false; // view: photo / camera / analyzing / result
+  var pushedResultEntry=false, pendingFocusAnalyze=false;
+  var drape={set:'best',i:1,fill:'plain'}, anaCloths=[];
+  function bumpPhotoVersion(){ photoVersion++; }
+  function isStale(){ return hasResult && photoVersion!==resultPhotoVersion; }
+
+  /* ---------- 画面の切り替え：どの面を出し、写真と布をどこに置くか ---------- */
+  var TABS=[['color','tabBtnColor','tabColor'],['use','tabBtnUse','tabUse'],['reason','tabBtnReason','tabReason']];
+  function currentPanel(){
+    if(view==='camera') return cameraPanel;
+    if(view==='analyzing') return anaPanel;
+    if(view==='result') return $(TABS.filter(function(t){ return t[0]===tab; })[0][2]);
+    return photoPanel;
+  }
+  function relayout(){
+    var p=photos[activeIdx]||photos[0]||null, panel=currentPanel();
+    var o={contentTop:panel.offsetTop, cover:!(view==='result'&&tab!=='color'), headroom:56+(parseFloat(getComputedStyle(document.querySelector('.bar')).top)||0)-8};
+    if(p && view!=='camera'){
+      o.img={w:p.img.naturalWidth,h:p.img.naturalHeight};
+      o.face=p.face||guessFace(p.img);
+    }else o.oval=(view==='camera')?'live':'empty';
+    if(view==='analyzing') o.reserve=ANA_COLORS.length;
+    o.video=(view==='camera')?camVideo:null;
+    stage.layout(o);
+    if(o.oval==='empty') $('ovalText').style.top=stage.faceMid+'px';
+  }
+  function syncView(){
+    var p=photos[activeIdx]||photos[0]||null, inResult=view==='result';
+    photoPanel.hidden=view!=='photo'; cameraPanel.hidden=view!=='camera'; anaPanel.hidden=view!=='analyzing';
+    result.hidden=!inResult;
+    TABS.forEach(function(t){
+      var on=t[0]===tab;
+      $(t[2]).hidden=!on;
+      $(t[1]).setAttribute('aria-selected',on?'true':'false');
+      $(t[1]).tabIndex=on?0:-1;
+    });
+    emptyState.hidden=menuOpen||photos.length>0;
+    readyState.hidden=menuOpen||photos.length===0;
+    sourceMenu.hidden=!menuOpen;
+    $('backBtn').hidden=!inResult; $('openShareBtn').hidden=!inResult; $('helpBtn').hidden=(view==='camera'||view==='analyzing'||inResult);
+    $('drapeThumbs').hidden=!(inResult&&tab==='color'&&photos.length>1);
+    $('ovalText').hidden=!(view==='photo'&&!p);
+    camVideo.hidden=view!=='camera';
+    stage.setShot(p&&view!=='camera'?p.url:null);
+    var movable=inResult&&tab==='color'&&!!p;
+    stageEl.classList.toggle('movable',movable);
+    if(movable){ stageEl.tabIndex=0; stageEl.setAttribute('role','group'); stageEl.setAttribute('aria-label','色をあてている写真。矢印キーで位置を動かせます'); }
+    else{ stageEl.removeAttribute('tabindex'); stageEl.removeAttribute('role'); stageEl.removeAttribute('aria-label'); }
+    var cloth=(inResult&&tab==='color')?drape.fill:'plain';
+    stage.setCloths(view==='analyzing'?anaCloths:[cloth]);
+    paintOn(result,cloth);
+    paintOn(anaPanel,view==='analyzing'?anaCloths[anaCloths.length-1]:'plain');
+    relayout();
+  }
+  function syncStaleUI(){
+    staleBanner.hidden=!isStale();
+    viewResultBtn.hidden=!(hasResult&&photos.length>0);
+  }
+  function setTab(name,focus){
+    tab=name;
+    syncView();
+    var pn=currentPanel(); pn.scrollTop=0;
+    pn.classList.remove('in'); void pn.offsetWidth; pn.classList.add('in');
+    if(focus) $(TABS.filter(function(t){ return t[0]===name; })[0][1]).focus();
+  }
+  TABS.forEach(function(t,i){
+    $(t[1]).addEventListener('click',function(){ setTab(t[0]); });
+    $(t[1]).addEventListener('keydown',function(e){
+      var d=e.key==='ArrowRight'?1:(e.key==='ArrowLeft'?-1:0);
+      if(d){ e.preventDefault(); setTab(TABS[(i+d+TABS.length)%TABS.length][0],true); }
+    });
+  });
+  if(window.ResizeObserver){
+    var ro=new ResizeObserver(function(){ relayout(); });
+    [stageEl,photoPanel,cameraPanel,anaPanel,$('tabColor')].forEach(function(e){ ro.observe(e); });
+  }else window.addEventListener('resize',function(){ relayout(); });
+
+  /* 布に合わせて写真を動かす（顔の位置の自動推定がずれたとき用） */
+  function nudge(dx,dy){
+    var p=photos[activeIdx]; if(!p||!p.face||!stage.k) return;
+    var f=p.face, k=stage.k, lim=f.w*1.5;
+    f.dx=clamp((f.dx||0)+dx/k,-lim,lim); f.dy=clamp((f.dy||0)+dy/k,-lim,lim);
+    relayout();
+  }
+  var dragAt=null;
+  stageEl.addEventListener('pointerdown',function(e){
+    if(!stageEl.classList.contains('movable')) return;
+    dragAt=[e.clientX,e.clientY]; stageEl.classList.add('drag');
+    try{ stageEl.setPointerCapture(e.pointerId); }catch(x){}
+  });
+  stageEl.addEventListener('pointermove',function(e){
+    if(!dragAt) return;
+    nudge(e.clientX-dragAt[0],e.clientY-dragAt[1]); dragAt=[e.clientX,e.clientY];
+  });
+  ['pointerup','pointercancel'].forEach(function(ev){ stageEl.addEventListener(ev,function(){ dragAt=null; stageEl.classList.remove('drag'); }); });
+  stageEl.addEventListener('keydown',function(e){
+    var m={ArrowLeft:[-6,0],ArrowRight:[6,0],ArrowUp:[0,-6],ArrowDown:[0,6]}[e.key];
+    if(m&&stageEl.classList.contains('movable')){ e.preventDefault(); nudge(m[0],m[1]); }
+  });
+
+  function showResultView(push){
+    if(!hasResult||!photos.length) return;
+    view='result'; menuOpen=false; hideError();
+    syncStaleUI();
+    setTab('color');
+    try{ $('resultTitle').focus({preventScroll:true}); }catch(e){}
+    if(push&&!pushedResultEntry){ try{ history.pushState({pccView:'result'},''); pushedResultEntry=true; }catch(e){} }
+  }
+  function showPhotoView(){
+    view='photo';
+    syncStaleUI(); syncView();
+    if(pendingFocusAnalyze){ pendingFocusAnalyze=false; focusAnalyze(); }
+  }
+  function leaveResultView(){
+    if(pushedResultEntry) history.back(); else showPhotoView();
+  }
+  window.addEventListener('popstate',function(){
+    if(view==='result'){ pushedResultEntry=false; showPhotoView(); }
+  });
+  function focusAnalyze(){
+    if(analyzeBtn.disabled||view!=='photo') return;
+    try{ analyzeBtn.focus({preventScroll:true}); }catch(e){}
+    analyzeBtn.classList.remove('pulse'); void analyzeBtn.offsetWidth; analyzeBtn.classList.add('pulse');
+  }
 
   function revokePhoto(p){
     if(p && p.isBlobUrl && p.url){
@@ -1101,7 +797,7 @@
     hideError();
     stopCamera();
     if(!replaceMode && photos.length>=MAX_PHOTOS){
-      showError('写真は最大'+MAX_PHOTOS+'枚までです。「写真をすべて入れ替える」か、サムネイルの×で減らしてから追加してください。');
+      showError('写真は最大'+MAX_PHOTOS+'枚までです。「写真をすべて入れ替える」か、×で減らしてください。');
       return;
     }
     var input=document.createElement('input');
@@ -1125,28 +821,23 @@
     input.click();
   }
 
-  /* ---------- source menu: the single place to choose camera vs album ----------
-     Mode (add / replace) is decided by which button opened the menu;
-     the source (camera / album) is chosen here, once. (UX review F-1/F-2) */
+  /* 写真を足すか入れ替えるかは押したボタンで決まり、撮るか選ぶかはここで1回だけ選ぶ */
   var srcMode='add';
   function openSourceMenu(mode){
     srcMode=(mode==='replace')?'replace':'add';
     hideError();
     stopCamera();
-    sourceMenuTitle.textContent=(srcMode==='replace')?'写真をすべて入れ替える':'写真を追加';
-    sourceMenuWarn.style.display=(srcMode==='replace')?'block':'none';
-    sourceMenu.classList.add('show');
-    sourceMenu.scrollIntoView({behavior:'smooth',block:'center'});
+    $('sourceMenuTitle').textContent=(srcMode==='replace')?'写真を入れ替える':'写真を追加';
+    $('sourceMenuWarn').hidden=srcMode!=='replace';
+    menuOpen=true; syncView();
+    $('srcCameraBtn').focus({preventScroll:true});
   }
-  function closeSourceMenu(){ sourceMenu.classList.remove('show'); }
-  document.getElementById('srcCameraBtn').addEventListener('click',function(e){ e.preventDefault(); var m=srcMode; closeSourceMenu(); startCamera(m); });
-  document.getElementById('srcAlbumBtn').addEventListener('click',function(e){ e.preventDefault(); var m=srcMode; closeSourceMenu(); openPicker(m==='replace'); });
-  document.getElementById('srcCancelBtn').addEventListener('click',function(e){ e.preventDefault(); closeSourceMenu(); });
+  function closeSourceMenu(){ if(menuOpen){ menuOpen=false; syncView(); } }
+  $('srcCameraBtn').addEventListener('click',function(){ closeSourceMenu(); startCamera(srcMode); });
+  $('srcAlbumBtn').addEventListener('click',function(){ closeSourceMenu(); openPicker(srcMode==='replace'); });
+  $('srcCancelBtn').addEventListener('click',function(){ closeSourceMenu(); });
 
   /* ---------- camera capture (same pipeline as picked photos) ---------- */
-  var cameraPanel=document.getElementById('cameraPanel');
-  var camBox=document.getElementById('camBox');
-  var camVideo=document.getElementById('camVideo');
   var camStream=null, camFacing='user', camReplace=false;
 
   function loadPhotoFromUrl(url,name,isBlobUrl,replaceMode){
@@ -1160,14 +851,13 @@
       if(replaceMode) clearPhotos();
       if(photos.length>=MAX_PHOTOS){
         if(isBlobUrl){ try{ URL.revokeObjectURL(url); }catch(e){} }
-        showError('写真は最大'+MAX_PHOTOS+'枚までです。サムネイルの×で減らしてから追加してください。');
+        showError('写真は'+MAX_PHOTOS+'枚までです。×で減らしてください。');
         return;
       }
-      photos.push({url:url,isBlobUrl:!!isBlobUrl,img:img,name:name||'カメラで撮影した写真',facePos:null});
+      photos.push({url:url,isBlobUrl:!!isBlobUrl,img:img,name:name||'カメラで撮影した写真'});
       bumpPhotoVersion();
       activeIdx=photos.length-1;
       syncPhotoUI();
-      toast('撮影しました。下の判定ボタンを押してください');
       focusAnalyze();
     };
     img.onerror=function(){
@@ -1179,9 +869,8 @@
 
   function stopCamera(){
     if(camStream){ camStream.getTracks().forEach(function(t){ try{ t.stop(); }catch(e){} }); camStream=null; }
-    if(camVideo) camVideo.srcObject=null;
-    if(cameraPanel) cameraPanel.classList.remove('show');
-    var ucStop=document.getElementById('uploadCard'); if(ucStop) ucStop.classList.remove('camOpen');
+    camVideo.srcObject=null;
+    if(view==='camera'){ view='photo'; syncView(); }
   }
 
   function startCamera(mode){
@@ -1189,7 +878,7 @@
     hideError();
     closeSourceMenu();
     if(!camReplace && photos.length>=MAX_PHOTOS){
-      showError('写真は最大'+MAX_PHOTOS+'枚までです。「写真をすべて入れ替える」か、サムネイルの×で減らしてから撮影してください。');
+      showError('写真は'+MAX_PHOTOS+'枚までです。「写真をすべて入れ替える」か、×で減らしてください。');
       return;
     }
     if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
@@ -1209,10 +898,8 @@
     function onStream(stream){
       camStream=stream;
       camVideo.srcObject=stream;
-      camBox.classList.toggle('mirror', camFacing==='user');
-      cameraPanel.classList.add('show');
-      var ucOpen=document.getElementById('uploadCard'); if(ucOpen) ucOpen.classList.add('camOpen');
-      cameraPanel.scrollIntoView({behavior:'smooth',block:'center'});
+      camVideo.classList.toggle('mirror', camFacing==='user');
+      view='camera'; syncView();
       var p=camVideo.play(); if(p&&p.catch) p.catch(function(){});
     }
     navigator.mediaDevices.getUserMedia({video:{facingMode:camFacing,width:{ideal:1280},height:{ideal:960}},audio:false})
@@ -1222,16 +909,16 @@
         navigator.mediaDevices.getUserMedia({video:true,audio:false})
           .then(onStream)
           .catch(function(){
-            showError('カメラを起動できませんでした（権限が許可されていないか、ブラウザの制限の可能性があります）。「アルバムから選ぶ」からお試しください。');
+            showError('カメラを使えませんでした。カメラの許可を確認するか、アルバムから選んでください。');
           });
       });
   }
 
   function capturePhoto(){
-    if(!camVideo || !camVideo.videoWidth){ showError('カメラの準備ができていません。少し待ってからもう一度お試しください。'); return; }
+    if(!camVideo || !camVideo.videoWidth){ toast('カメラを準備しています。少し待ってください'); return; }
     if(!camReplace && photos.length>=MAX_PHOTOS){
       stopCamera();
-      showError('写真は最大'+MAX_PHOTOS+'枚までです。サムネイルの×で減らしてから撮影してください。');
+      showError('写真は'+MAX_PHOTOS+'枚までです。×で減らしてください。');
       return;
     }
     var vw=camVideo.videoWidth, vh=camVideo.videoHeight;
@@ -1254,25 +941,38 @@
   }
 
   window._pccStopCamera=stopCamera;
-  window._pccShowPhotoView=function(){ if(currentView==='result') leaveResultView(null); };
+  window._pccShowPhotoView=function(){ if(view==='result') leaveResultView(); };
   document.addEventListener('visibilitychange',function(){ if(document.hidden) stopCamera(); });
   window.addEventListener('pagehide',stopCamera);
 
-  cameraBtn.addEventListener('click',function(e){ e.preventDefault(); startCamera('add'); });
-  pickBtn.addEventListener('click',function(e){ e.preventDefault(); openPicker(false); });
-  document.getElementById('shootBtn').addEventListener('click',function(e){ e.preventDefault(); capturePhoto(); });
-  document.getElementById('closeCamBtn').addEventListener('click',function(e){ e.preventDefault(); stopCamera(); });
-  document.getElementById('switchCamBtn').addEventListener('click',function(e){
-    e.preventDefault();
+  $('cameraBtn').addEventListener('click',function(){ startCamera('add'); });
+  $('pickBtn').addEventListener('click',function(){ openPicker(false); });
+  $('shootBtn').addEventListener('click',function(){ capturePhoto(); });
+  $('closeCamBtn').addEventListener('click',function(){ stopCamera(); });
+  $('switchCamBtn').addEventListener('click',function(){
     camFacing=(camFacing==='user')?'environment':'user';
     if(camStream) startCamera();
   });
 
+  /* use: [部位, 使い方, 見本の色]。見本の色は文章から選んだ目安 */
   var TYPES={
-    spring:{key:'spring',title:'イエベ春',en:'YELLOW BASE — SPRING / Bright Warm',heroClass:'type-spring',heroStops:[['#E9A13B',0],['#E87A4A',0.55],['#D95D7A',1]],desc:'黄みのある明るい肌です。',tags:['イエベ','明るい','鮮やか','ゴールド◎'],paletteSub:'イエベ春は「明るく・黄み・クリア」な色がベスト。アイボリーをベースに、ビタミンカラーを顔まわりに。',palette:[['#FFF3D6','アイボリー','ベースカラー'],['#FFB59E','コーラルピーチ','チーク・リップ'],['#FF8A5B','アプリコット','トップス'],['#FFD23F','カナリアイエロー','差し色'],['#7ED3B2','ミントグリーン','ニット'],['#4ECDC4','ターコイズ','アクセサリー'],['#FF6B81','コーラルピンク','リップ'],['#C68642','キャメル','バッグ・靴']],makeup:['ファンデはイエローベージュ／オークル寄りの明るめ','リップはコーラル・オレンジ・ピーチ系','チークはアプリコットやコーラルで血色感を','アイシャドウはゴールド・オレンジブラウン'],fashion:['アクセサリーはゴールドが圧勝','白は真っ白よりアイボリー・生成り','髪色は明るめのハニー／ゴールデンブラウン'],avoid:[['#7A9AB8','くすみブルー'],['#8A7FB8','青みラベンダー'],['#2B2B2B','真っ黒']],avoidText:'青みの強いくすみ色や真っ黒は、顔が疲れて見えやすいので面積を小さく。'},
-    summer:{key:'summer',title:'ブルベ夏',en:'BLUE BASE — SUMMER / Soft Cool',heroClass:'type-summer',heroStops:[['#7A9AB8',0],['#8A7FB8',0.55],['#C48AA6',1]],desc:'青みのある、やわらかな肌です。',tags:['ブルベ','明るい','ソフト','シルバー◎'],paletteSub:'ブルベ夏は「明るく・青み・ソフト」な色がベスト。グレーを少し混ぜたような、優しい色を選んで。',palette:[['#F2F4F8','オフホワイト','ベースカラー'],['#A8C3E0','スモーキーブルー','シャツ'],['#D8A7B1','ローズピンク','チーク・リップ'],['#B8A9D1','ラベンダー','トップス'],['#A8C8B8','セージグリーン','ニット'],['#E8C4C4','スモーキーピンク','ワンピース'],['#8FA8C8','ブルーグレー','ボトムス'],['#C9CED6','ライトグレー','アウター']],makeup:['ファンデはピンクベージュ／青み寄りの明るめ','リップはローズ・ベリーピンク・モーヴ系','チークは青みピンクで透明感をプラス','アイシャドウはグレージュ・ラベンダー・ピンクブラウン'],fashion:['アクセサリーはシルバー／プラチナが映える','白はオフホワイト・ソフトホワイト','髪色はアッシュ・グレージュ・ラベンダーブラウン'],avoid:[['#E67E22','鮮やかオレンジ'],['#D4A017','マスタード'],['#6B4A1F','濃いブラウン']],avoidText:'黄みの強いオレンジやマスタードは肌がくすんで見えやすいので注意。'},
-    autumn:{key:'autumn',title:'イエベ秋',en:'YELLOW BASE — AUTUMN / Deep Warm',heroClass:'type-autumn',heroStops:[['#8A5A2B',0],['#A65A2E',0.5],['#6B7A3A',1]],desc:'黄みのある深めの肌です。',tags:['イエベ','深み','落ち着いた','ゴールド◎'],paletteSub:'イエベ秋は「深く・黄み・くすみ」な色がベスト。テラコッタやオリーブなど、自然の色が肌になじみます。',palette:[['#F5E6CC','エクリュ','ベースカラー'],['#C96F3B','テラコッタ','トップス'],['#8A8B4A','オリーブ','ボトムス'],['#D9A441','マスタード','差し色'],['#7A3B2E','ブリックレッド','リップ'],['#5C4033','ダークブラウン','アウター'],['#B85C38','バーントオレンジ','ニット'],['#4A6741','フォレストグリーン','ジャケット']],makeup:['ファンデはオークル／イエローベージュの標準〜やや深め','リップはテラコッタ・ブラウンレッド・レンガ色','チークはオレンジブラウン・ベージュ系','アイシャドウはカーキ・ゴールドブラウン・ブロンズ'],fashion:['アクセサリーはゴールド（マットな質感も◎）','白は生成り・クリーム色を選ぶ','髪色はダークブラウン・オリーブ・カッパー系'],avoid:[['#FF8FAB','青みピンク'],['#A8C3E0','パステルブルー'],['#E6E6FA','ラベンダー']],avoidText:'青みの強いパステルは浮きやすいので、顔から離して使うのがおすすめ。'},
-    winter:{key:'winter',title:'ブルベ冬',en:'BLUE BASE — WINTER / Vivid Cool',heroClass:'type-winter',heroStops:[['#1F3A5F',0],['#5B2A6B',0.55],['#111827',1]],desc:'青みとコントラストが際立つ肌です。',tags:['ブルベ','鮮やか','コントラスト','シルバー◎'],paletteSub:'ブルベ冬は「鮮やか・青み・クリア」な色がベスト。くすみのない、はっきりした色を選んで。',palette:[['#FFFFFF','ピュアホワイト','ベースカラー'],['#111111','ブラック','アウター'],['#E91E63','フューシャピンク','リップ・差し色'],['#304FFE','ロイヤルブルー','トップス'],['#B71C1C','ワインレッド','ワンピース'],['#00897B','エメラルド','ニット'],['#7B1FA2','パープル','小物'],['#FFEB3B','レモンイエロー','差し色']],makeup:['ファンデはピンクベージュ／青みの標準色','リップはフューシャ・ワイン・青みレッド','チークは青みピンク〜ローズを薄くシャープに','アイシャドウはグレー・ネイビー・シルバー系'],fashion:['アクセサリーはシルバー／プラチナ・キラキラ系','白は真っ白（ピュアホワイト）が一番似合う','髪色は黒髪・ブルーブラック・アッシュダーク'],avoid:[['#D9A441','マスタード'],['#C68642','キャメル'],['#F5E6CC','ベージュ']],avoidText:'黄みの強いベージュやキャメルは顔がぼやけやすいので、顔まわりは避けて。'}
+    spring:{key:'spring',title:'イエベ春',desc:'黄みのある明るい肌です。',paletteSub:'明るく、黄みのある、澄んだ色が似合います。',
+      palette:[['#FFF3D6','アイボリー','ベースカラー'],['#FFB59E','コーラルピーチ','チーク・リップ'],['#FF8A5B','アプリコット','トップス'],['#FFD23F','カナリアイエロー','差し色'],['#7ED3B2','ミントグリーン','ニット'],['#4ECDC4','ターコイズ','アクセサリー'],['#FF6B81','コーラルピンク','リップ'],['#C68642','キャメル','バッグ・靴']],
+      use:[['リップ','コーラル、オレンジ、ピーチ系',['#FF7F6A','#FF8A5B','#FFB59E']],['チーク','アプリコットやコーラルで血色よく',['#FFB08A','#FF9E8C']],['アイシャドウ','ゴールド、オレンジブラウン',['#D9AE4F','#B8703A']],['ファンデーション','明るめのイエローベージュ、オークル寄り',['#F6DDBF','#EBC9A2']],['アクセサリー','ゴールド',['#D4A438']],['白い服','真っ白よりアイボリー、生成り',['#FFF3D6','#F5EBD7']],['髪色','明るめのハニー、ゴールデンブラウン',['#B07A3C','#8F5E2E']]],
+      avoid:[['#7A9AB8','くすみブルー'],['#8A7FB8','青みラベンダー'],['#2B2B2B','真っ黒']],avoidText:'青みの強いくすみ色や真っ黒は、顔が疲れて見えやすい色です。小さく使います。'},
+    summer:{key:'summer',title:'ブルベ夏',desc:'青みのある、やわらかな肌です。',paletteSub:'明るく、青みのある、やわらかい色が似合います。',
+      palette:[['#F2F4F8','オフホワイト','ベースカラー'],['#A8C3E0','スモーキーブルー','シャツ'],['#D8A7B1','ローズピンク','チーク・リップ'],['#B8A9D1','ラベンダー','トップス'],['#A8C8B8','セージグリーン','ニット'],['#E8C4C4','スモーキーピンク','ワンピース'],['#8FA8C8','ブルーグレー','ボトムス'],['#C9CED6','ライトグレー','アウター']],
+      use:[['リップ','ローズ、ベリーピンク、モーヴ系',['#C4687C','#B5527A','#A8788C']],['チーク','青みピンクで透明感を足す',['#E3A5B8','#D8A7B1']],['アイシャドウ','グレージュ、ラベンダー、ピンクブラウン',['#B5AAA5','#B8A9D1','#A9838A']],['ファンデーション','明るめのピンクベージュ、青み寄り',['#F3DAD0','#E8C8BC']],['アクセサリー','シルバー、プラチナ',['#BCC6D4']],['白い服','オフホワイト、ソフトホワイト',['#F2F4F8','#F7F5F2']],['髪色','アッシュ、グレージュ、ラベンダーブラウン',['#7D7672','#8F8179','#75636F']]],
+      avoid:[['#E67E22','鮮やかオレンジ'],['#D4A017','マスタード'],['#6B4A1F','濃いブラウン']],avoidText:'黄みの強いオレンジやマスタードは、肌がくすんで見えやすい色です。'},
+    autumn:{key:'autumn',title:'イエベ秋',desc:'黄みのある深めの肌です。',paletteSub:'深く、黄みのある、くすんだ色が似合います。',
+      palette:[['#F5E6CC','エクリュ','ベースカラー'],['#C96F3B','テラコッタ','トップス'],['#8A8B4A','オリーブ','ボトムス'],['#D9A441','マスタード','差し色'],['#7A3B2E','ブリックレッド','リップ'],['#5C4033','ダークブラウン','アウター'],['#B85C38','バーントオレンジ','ニット'],['#4A6741','フォレストグリーン','ジャケット']],
+      use:[['リップ','テラコッタ、ブラウンレッド、レンガ色',['#B85C38','#8C3B2E','#A34E36']],['チーク','オレンジブラウン、ベージュ系',['#D08A62','#CFA585']],['アイシャドウ','カーキ、ゴールドブラウン、ブロンズ',['#7A7446','#A67C3D','#8A6238']],['ファンデーション','標準からやや深めのオークル、イエローベージュ',['#E8C7A0','#D4AC82']],['アクセサリー','ゴールド。つやを抑えたものも合う',['#D4A438','#B58E3A']],['白い服','生成り、クリーム色',['#F5EBD7','#F7EACB']],['髪色','ダークブラウン、オリーブ、カッパー系',['#4B3426','#5A5236','#8F4F2C']]],
+      avoid:[['#FF8FAB','青みピンク'],['#A8C3E0','パステルブルー'],['#E6E6FA','ラベンダー']],avoidText:'青みの強いパステルは浮きやすい色です。顔から離して使います。'},
+    winter:{key:'winter',title:'ブルベ冬',desc:'青みとコントラストが際立つ肌です。',paletteSub:'鮮やかで、青みのある、はっきりした色が似合います。',
+      palette:[['#FFFFFF','ピュアホワイト','ベースカラー'],['#111111','ブラック','アウター'],['#E91E63','フューシャピンク','リップ・差し色'],['#304FFE','ロイヤルブルー','トップス'],['#B71C1C','ワインレッド','ワンピース'],['#00897B','エメラルド','ニット'],['#7B1FA2','パープル','小物'],['#FFEB3B','レモンイエロー','差し色']],
+      first:3,
+      use:[['リップ','フューシャ、ワイン、青みレッド',['#D81B60','#7B1E3A','#C2143C']],['チーク','青みピンクからローズを、薄くシャープに',['#E48BA8','#CF6F8B']],['アイシャドウ','グレー、ネイビー、シルバー系',['#80858C','#2B3A5C','#BCC6D4']],['ファンデーション','標準色のピンクベージュ、青み寄り',['#EBCDC3','#DDB9AD']],['アクセサリー','シルバー、プラチナ。輝きの強いものも合う',['#BCC6D4','#E8EDF3']],['白い服','真っ白',['#FFFFFF']],['髪色','黒髪、ブルーブラック、暗めのアッシュ',['#1C1B1D','#1E2432','#45444A']]],
+      avoid:[['#D9A441','マスタード'],['#C68642','キャメル'],['#F5E6CC','ベージュ']],avoidText:'黄みの強いベージュやキャメルは、顔がぼやけやすい色です。顔まわりを避けて使います。'}
   };
 
   /* ---------- photo management ---------- */
@@ -1292,7 +992,7 @@
     var batchDone=0;
     var slots=replaceMode?(MAX_PHOTOS-pendingLoads):(MAX_PHOTOS-(photos.length+pendingLoads));
     if(slots<=0){
-      showError('写真は最大'+MAX_PHOTOS+'枚までです。「写真をすべて入れ替える」か、サムネイルの×で減らしてから追加してください。');
+      showError('写真は最大'+MAX_PHOTOS+'枚までです。「写真をすべて入れ替える」か、×で減らしてください。');
       return;
     }
     var toLoad=valid.slice(0,slots);
@@ -1328,17 +1028,17 @@
         }
         if(photos.length>=MAX_PHOTOS){
           try{ URL.revokeObjectURL(url); }catch(e){}
-          showError('写真は最大'+MAX_PHOTOS+'枚までです。サムネイルの×で減らしてから追加してください。');
+          showError('写真は'+MAX_PHOTOS+'枚までです。×で減らしてください。');
           syncPhotoUI();
           return;
         }
-        photos.push({url:url,isBlobUrl:true,img:img,name:file.name||'選択した写真',facePos:null});
+        photos.push({url:url,isBlobUrl:true,img:img,name:file.name||'選択した写真'});
         bumpPhotoVersion();
         activeIdx=photos.length-1;
         syncPhotoUI();
         batchDone++;
         if(batchDone===1 && batchStartCount>0){
-          toast(replaceMode?'写真を入れ替えました。下の判定ボタンを押してください':'写真を追加しました。下の判定ボタンを押してください');
+          toast(replaceMode?'写真を入れ替えました':'写真を追加しました');
         }
         focusAnalyze();
       };
@@ -1357,122 +1057,101 @@
     });
   }
 
-  function syncDrapePhoto(){
-    var drapeImg=document.getElementById('drapeImg');
-    var drapeBox=document.getElementById('drapeBox');
-    if(!drapeImg || !drapeBox) return;
-    if(!photos.length){
-      drapeBox.style.display='none';
-      return;
-    }
-    drapeBox.style.display='flex';
-    var p=photos[activeIdx]||photos[0];
-    drapeImg.src=p.url;
-    drapeImg.style.objectPosition=p.facePos ? (p.facePos.x+'% '+p.facePos.y+'%') : 'center 28%';
-    var dpl=document.getElementById('drapePhotoLabel');
-    if(dpl) dpl.textContent='試着中の写真：'+(photos.indexOf(p)+1)+'枚目 / '+photos.length+'枚';
-    var dt=document.getElementById('drapeThumbs');
-    if(dt){
-      dt.innerHTML='';
-      dt.style.display=photos.length>1?'flex':'none';
-      photos.forEach(function(ph,i){
-        var b=document.createElement('button');
-        b.type='button';
-        b.className='thumb'+(i===activeIdx?' active':'');
-        b.setAttribute('aria-label',(i+1)+'枚目の写真で試着する');
-        var im=document.createElement('img'); im.src=ph.url; im.alt='';
-        b.appendChild(im);
-        b.addEventListener('click',function(){ activeIdx=i; syncPhotoUI(); });
-        dt.appendChild(b);
-      });
-    }
+  function thumbButton(ph,i,label){
+    var b=document.createElement('button');
+    b.type='button'; b.className='pick';
+    b.setAttribute('aria-pressed',i===activeIdx?'true':'false');
+    b.setAttribute('aria-label',(i+1)+'枚目の写真'+label);
+    var im=document.createElement('img'); im.src=ph.url; im.alt='';
+    b.appendChild(im);
+    b.addEventListener('click',function(){ activeIdx=i; syncPhotoUI(); });
+    return b;
   }
-
   function syncPhotoUI(){
-    if(photos.length===0){
-      emptyState.style.display='';
-      previewWrap.classList.remove('show');
-      dropZone.classList.remove('has-photo');
-      dropInner.classList.remove('has-photo');
-      analyzeBtn.disabled=true;
-      analyzeBtn.textContent='この写真で判定する →';
-      changeBtn.style.display='none';
-      addBtn.style.display='none';
-      addHint.style.display='none';
-      limitNote.style.display='none';
-      entryActions.style.display='';
-      closeSourceMenu();
-      thumbsEl.classList.remove('show');
-      thumbsEl.innerHTML='';
-      if(hasResult) hasResult=false;
-      syncStaleUI();
-      return;
-    }
+    if(!photos.length){ hasResult=false; }
     if(activeIdx>=photos.length) activeIdx=Math.max(0,photos.length-1);
-    var p=photos[activeIdx];
-    previewImg.src=p.url;
-    previewImg.style.objectPosition=p.facePos ? (p.facePos.x+'% '+p.facePos.y+'%') : 'center 30%';
-    fileNameEl.textContent=p.name+(photos.length>1?'（'+(activeIdx+1)+' / '+photos.length+'枚目）':'');
-    emptyState.style.display='none';
-    previewWrap.classList.add('show');
-    dropZone.classList.add('has-photo');
-    dropInner.classList.add('has-photo');
-    analyzeBtn.disabled=isAnalyzing;
-    analyzeBtn.textContent=(hasResult && photoVersion!==resultPhotoVersion)?'新しい写真で判定する →':(photos.length>1?(photos.length+'枚の平均で判定する →'):'この写真で判定する →');
-    entryActions.style.display='none';
-    changeBtn.style.display='inline-block';
-    addBtn.style.display=(photos.length<MAX_PHOTOS)?'inline-flex':'none';
-    addHint.style.display=(photos.length<MAX_PHOTOS)?'block':'none';
-    limitNote.style.display=(photos.length>=MAX_PHOTOS)?'block':'none';
-    var addMoreBtnEl=document.getElementById('addMoreBtn');
-    if(addMoreBtnEl) addMoreBtnEl.disabled=(photos.length>=MAX_PHOTOS);
-    /* R-7: previous result stays visible until a new one is rendered */
-    // thumbnails
-    thumbsEl.innerHTML='';
+    analyzeBtn.disabled=isAnalyzing||!photos.length;
+    analyzeBtn.textContent=photos.length>1?(photos.length+'枚の平均で判定する'):'この写真で判定する';
+    var full=photos.length>=MAX_PHOTOS;
+    addBtn.hidden=addHint.hidden=full;
+    thumbsEl.hidden=photos.length<2;
+    thumbsEl.innerHTML=''; $('drapeThumbs').innerHTML='';
     photos.forEach(function(ph,i){
-      var b=document.createElement('button');
-      b.type='button';
-      b.className='thumb'+(i===activeIdx?' active':'');
-      b.setAttribute('aria-label',(i+1)+'枚目の写真を表示');
-      var im=document.createElement('img'); im.src=ph.url; im.alt='';
-      var rm=document.createElement('span');
-      rm.className='rm'; rm.textContent='×'; rm.setAttribute('aria-label',(i+1)+'枚目の写真を外す');
-      rm.addEventListener('click',function(e){
-        e.stopPropagation();
-        var removed=photos.splice(i,1)[0];
-        revokePhoto(removed);
+      var wrap=document.createElement('div');
+      wrap.appendChild(thumbButton(ph,i,'を表示'));
+      var rm=document.createElement('button');
+      rm.type='button'; rm.className='rm'; rm.textContent='×'; rm.setAttribute('aria-label',(i+1)+'枚目の写真を外す');
+      rm.addEventListener('click',function(){
+        revokePhoto(photos.splice(i,1)[0]);
         bumpPhotoVersion();
         if(activeIdx>=photos.length) activeIdx=Math.max(0,photos.length-1);
         syncPhotoUI();
       });
-      b.appendChild(im); b.appendChild(rm);
-      b.addEventListener('click',function(){ activeIdx=i; syncPhotoUI(); });
-      thumbsEl.appendChild(b);
+      wrap.appendChild(rm);
+      thumbsEl.appendChild(wrap);
+      $('drapeThumbs').appendChild(thumbButton(ph,i,'に色をあてる'));
+      if(!ph.face) locateFace(ph).then(function(){ if(photos[activeIdx]===ph) relayout(); });
     });
-    thumbsEl.classList.toggle('show',photos.length>1);
-    syncDrapePhoto();
     syncStaleUI();
+    syncView();
   }
 
-  /* The drop zone is a display area, not a tap entry (F-1/F-5).
-     Drag & drop and paste below remain add-only convenience paths (F-8, accepted as-is). */
-  changeBtn.addEventListener('click',function(e){ e.preventDefault(); openSourceMenu('replace'); });
-  addBtn.addEventListener('click',function(e){ e.preventDefault(); openSourceMenu('add'); });
-  ['dragenter','dragover'].forEach(function(ev){ dropZone.addEventListener(ev,function(e){e.preventDefault();dropZone.classList.add('drag');}); });
-  dropZone.addEventListener('dragleave',function(e){
+  /* Drag & drop and paste are add-only convenience paths. */
+  changeBtn.addEventListener('click',function(){ openSourceMenu('replace'); });
+  addBtn.addEventListener('click',function(){ openSourceMenu('add'); });
+  ['dragenter','dragover'].forEach(function(ev){ app.addEventListener(ev,function(e){ e.preventDefault(); if(view==='photo') stageEl.classList.add('over'); }); });
+  app.addEventListener('dragleave',function(e){
     e.preventDefault();
-    if(!e.relatedTarget || !dropZone.contains(e.relatedTarget)) dropZone.classList.remove('drag');
+    if(!e.relatedTarget || !app.contains(e.relatedTarget)) stageEl.classList.remove('over');
   });
-  dropZone.addEventListener('drop',function(e){
+  app.addEventListener('drop',function(e){
     e.preventDefault();
-    dropZone.classList.remove('drag');
+    stageEl.classList.remove('over');
     var f=e.dataTransfer && e.dataTransfer.files;
-    if(f && f.length) handleFiles(f, false);
+    if(f && f.length && view==='photo') handleFiles(f, false);
   });
   document.addEventListener('paste',function(e){
     var items=e.clipboardData && e.clipboardData.files;
-    if(items && items.length) handleFiles(items, false);
+    if(items && items.length && view==='photo') handleFiles(items, false);
   });
+
+  /* ---------- 布を合わせるための顔の位置（判定には使わない） ---------- */
+  function guessFace(img){
+    var w=img.naturalWidth, h=img.naturalHeight;
+    return {cx:w/2, chin:h*0.64, w:Math.min(w*0.42,h*0.34)};
+  }
+  function faceFromSkin(img){
+    var iw=img.naturalWidth, ih=img.naturalHeight, sc=Math.min(1,400/Math.max(iw,ih));
+    var W=Math.max(2,Math.round(iw*sc)), H=Math.max(2,Math.round(ih*sc));
+    var c=document.createElement('canvas'); c.width=W; c.height=H;
+    var x=c.getContext('2d',{willReadFrequently:true}); x.drawImage(img,0,0,W,H);
+    var data=x.getImageData(0,0,W,H).data, box=estimateFaceBox(data,W,H,estimateWhiteBalance(data,W,H));
+    if(!box) return null;
+    // estimateFaceBox は左右を約1割ずつ広げ、首まで含むことがある。顔の縦横比であごの位置を抑える。
+    // 口を隠すより首が見えるほうがよいので、比は大きめに取る
+    var w=box.w/1.2, top=box.y+box.h*0.12;
+    return {cx:(box.x+box.w/2)/sc, chin:Math.min(box.y+box.h*0.96, top+w*1.5)/sc, w:w/sc};
+  }
+  function locateFace(photo){
+    if(photo.facePromise) return photo.facePromise;
+    photo.facePromise=getNativeData(photo).then(function(nd){
+      if(nd && nd.box){
+        var b=nd.box, lm=nd.lm||{}, f={cx:b.x+b.w/2, chin:b.y+b.h, w:b.w*0.92};
+        if(lm.leftEye && lm.rightEye && lm.mouthBottom){
+          var eyeY=(lm.leftEye[1]+lm.rightEye[1])/2, mouthY=lm.mouthBottom[1];
+          if(mouthY>eyeY){ f.chin=mouthY+(mouthY-eyeY)*0.55; f.cx=lm.mouthBottom[0]; }
+        }
+        return f;
+      }
+      return detectFace(photo.img).then(function(b){
+        return b?{cx:b.x+b.w/2, chin:b.y+b.h, w:b.w*0.92}:faceFromSkin(photo.img);
+      });
+    }).catch(function(){ return null; }).then(function(f){
+      photo.face=f||guessFace(photo.img);
+      return photo.face;
+    });
+    return photo.facePromise;
+  }
 
   /* ---------- color science ---------- */
   function clamp(v,lo,hi){ return Math.max(lo,Math.min(hi,v)); }
@@ -1698,10 +1377,6 @@
       if(box) faceSource='肌分布から推定';
     }
     if(!box){ box={x:W*0.18,y:H*0.05,w:W*0.64,h:H*0.88}; faceSource='中央配置として推定'; }
-    photo.facePos={
-      x:Math.round(clamp((box.x+box.w*0.5)/W*100,15,85)),
-      y:Math.round(clamp((box.y+box.h*0.46)/H*100,15,85))
-    };
     var faceAreaRatio=(box.w*box.h)/(W*H);
 
     // landmarks and person mask from the on-device models (working coords)
@@ -2049,204 +1724,152 @@
       quality:src.quality,multiCount:results.length,droppedNote:droppedNote||disagreeNote};
   }
 
-  /* ---------- Virtual Draping ---------- */
-  function setDrape(bg, name, meta, activeHex){
-    var stage=document.getElementById('drapeStage');
-    var nameEl=document.getElementById('drapeName');
-    var metaEl=document.getElementById('drapeMeta');
-    if(stage) stage.style.background=bg;
-    if(nameEl) nameEl.textContent=name||'—';
-    if(metaEl) metaEl.textContent=meta||'';
-    Array.prototype.forEach.call(document.querySelectorAll('#palette .swatch'),function(sw){
-      sw.classList.toggle('active', !!activeHex && sw.getAttribute('data-hex')===activeHex);
-    });
-    Array.prototype.forEach.call(document.querySelectorAll('#drapeQuick .drapePill'),function(pl){
-      pl.classList.toggle('active', pl.getAttribute('data-drape-id')===name);
-    });
+  /* ---------- 色をあてる ---------- */
+  /* 1つの組 = 並んだ色見本。best / avoid / metal / runner（次に近いタイプ） */
+  function drapeSet(name){
+    var t=TYPES[lastRes.typeKey], warm=lastRes.warm>=50;
+    if(name==='avoid') return t.avoid.map(function(a){ return {fill:a[0],name:a[1],meta:'顔まわりは避けたい色',hex:a[0]}; });
+    if(name==='metal') return [
+      {fill:'gold',dot:'#D4A438',name:'ゴールド',meta:warm?'肌になじみ、血色がよく見えます':'華やかさを足したいときに'},
+      {fill:'silver',dot:'#BCC6D4',name:'シルバー',meta:warm?'涼しげに引き締めたいときに':'透明感とツヤが引き立ちます'}];
+    if(name==='runner'){
+      var r=TYPES[lastRes.second];
+      return r.palette.map(function(p){ return {fill:p[0],name:p[1],meta:r.title+'に似合う色',hex:p[0]}; });
+    }
+    return t.palette.map(function(p){ return {fill:p[0],name:p[1],meta:p[2],hex:p[0]}; });
   }
+  var SET_LABEL={avoid:'苦手な色をあてる',metal:'金と銀をあてる'};
+  function showSet(name,i){
+    var items=drapeSet(name), pal=$('palette');
+    drape.set=name;
+    pal.innerHTML='';
+    items.forEach(function(it,n){
+      var b=document.createElement('button');
+      b.type='button'; b.setAttribute('aria-label',it.name);
+      var dot=document.createElement('i'); dot.style.background=it.dot||it.fill;
+      b.appendChild(dot);
+      b.addEventListener('click',function(){ setDrape(items,n); });
+      pal.appendChild(b);
+    });
+    var usedBack=false;
+    each(document.querySelectorAll('[data-set]'),function(b){
+      var own=b.getAttribute('data-set');
+      // 似合う色以外を見ている間は、押したボタンが「戻す」になる
+      var back=name===own||(name==='runner'&&!usedBack);
+      if(back) usedBack=true;
+      b.textContent=back?'似合う色に戻す':SET_LABEL[own];
+      b.onclick=function(){ showSet(back?'best':own); };
+    });
+    setDrape(items,typeof i==='number'?i:(name==='best'?bestIndex():0));
+  }
+  function bestIndex(){ return TYPES[lastRes.typeKey].first||1; }
+  function setDrape(items,i){
+    var it=items[i];
+    drape.i=i; drape.fill=it.fill;
+    $('drapeName').textContent=it.name;
+    $('drapeMeta').textContent=it.meta;
+    $('drapeHex').textContent=it.hex||'';
+    $('copyHexBtn').hidden=!it.hex;
+    $('copyHexBtn').setAttribute('aria-label','色番号 '+(it.hex||'')+' をコピー');
+    each($('palette').children,function(b,n){ b.setAttribute('aria-pressed',n===i?'true':'false'); });
+    syncView();
+  }
+  $('copyHexBtn').addEventListener('click',function(){
+    var h=$('drapeHex').textContent; if(h) copyText(h,h+' をコピーしました');
+  });
 
   /* ---------- render ---------- */
   function render(res){
     var t=TYPES[res.typeKey];
-    var hero=document.getElementById('resultHero');
-    hero.className='resultHero '+t.heroClass;
-    var tentative=(res.conf<60||res.margin<12);
-    document.getElementById('resultTitle').textContent=tentative?('「'+t.title+'」タイプの可能性が高めです'):('あなたは「'+t.title+'」タイプ');
-    document.getElementById('resultCaution').textContent=tentative?'※ 写真の状態や僅差のため、断定は控えめにしています。もう一つの候補もあわせてご覧ください。':'';
-    document.getElementById('resultDesc').textContent=t.desc;
-    document.getElementById('resultTags').innerHTML=t.tags.map(function(x){return '<span style="background:rgba(255,255,255,.22);border:1px solid rgba(255,255,255,.45);padding:6px 10px;border-radius:999px;font-size:var(--fs-small);font-weight:800">'+x+'</span>'}).join('');
-    var hex='#'+[res.r,res.g,res.bl].map(function(v){return clamp(Math.round(v),0,255).toString(16).padStart(2,'0')}).join('').toUpperCase();
-    document.getElementById('skinChip').style.background=hex;
-    document.getElementById('skinHex').textContent=hex;
-    document.getElementById('skinNote').textContent=(res.multiCount&&res.multiCount>1)
-      ? res.multiCount+'枚の写真の平均です（照明補正・部位別の測定後）'
-      :'額・両頬・あごなど'+res.regions+'部位から、照明補正をして抽出した肌色です';
-    // diagnostics (Lab-based)
-    document.getElementById('diagTone').textContent=res.warm>=50?'イエベ寄り':'ブルベ寄り';
-    document.getElementById('barTone').style.left=res.warm+'%';
-    var Lpct=Math.round(res.L);
-    document.getElementById('diagLight').textContent='L* '+Lpct+'（'+(Lpct>64?'明るめ':(Lpct<52?'深め':'ふつう'))+'）';
-    document.getElementById('barLight').style.width=clamp(Lpct,0,100)+'%';
-    var C=Math.sqrt(res.a*res.a+res.b*res.b);
-    var satPct=Math.round(clamp(C/40*100,0,100));
-    document.getElementById('diagSat').textContent='C* '+Math.round(C)+'（'+(C>=24?'鮮やか':(C<=15?'穏やか':'ふつう'))+'）';
-    document.getElementById('barSat').style.width=satPct+'%';
-    // extra measured indicators (detail fold only)
-    var redPct=clamp(Math.round(res.a/30*100),0,100);
-    document.getElementById('diagRed').textContent='a* '+Math.round(res.a)+'（'+(res.a>=19?'赤み強め':(res.a<=12?'赤み控えめ':'赤みふつう'))+'）';
-    document.getElementById('barRed').style.width=redPct+'%';
-    var uni=Math.round(clamp(100-((res.spreadB||0)*6+(res.spreadL||0)*1.5),5,100));
-    document.getElementById('diagEven').textContent=uni+' / 100（'+(uni>=70?'均一':(uni>=45?'ややばらつき':'ばらつき大きめ'))+'）';
-    document.getElementById('barEven').style.width=uni+'%';
-    var castPct=Math.round((res.cast||0)*100);
-    document.getElementById('diagCast').textContent='約'+castPct+'%を補正（'+(castPct<=5?'ほぼなし':(castPct<=15?'やや色かぶり':'色かぶり強め'))+'）';
-    document.getElementById('barCast').style.width=clamp(castPct/30*100,0,100)+'%';
-    // hair / eye / contrast tiles (reference measurements, v1.9.0)
-    if(res.hairLab){
-      document.getElementById('diagHair').textContent=hairCategory(res.hairLab);
-      document.getElementById('barHair').style.width=clamp(Math.round(res.hairLab.L),0,100)+'%';
-      var dLh=Math.abs(res.L-res.hairLab.L);
-      document.getElementById('diagContrast').textContent=(dLh>=36?'強め':(dLh>=20?'ふつう':'弱め'))+'（差 '+Math.round(dLh)+'）';
-      document.getElementById('barContrast').style.width=clamp(Math.round(dLh*2),0,100)+'%';
-    }else{
-      document.getElementById('diagHair').textContent='測れませんでした';
-      document.getElementById('diagContrast').textContent='—';
-    }
-    if(res.eyeLab){
-      document.getElementById('diagEye').textContent=eyeCategory(res.eyeLab);
-      document.getElementById('barEye').style.width=clamp(Math.round(res.eyeLab.L),0,100)+'%';
-    }else{
-      document.getElementById('diagEye').textContent='測れませんでした';
-    }
-    // plain-language reasons (max 3, from measured values only)
-    var reasons=[];
-    if(res.warm>=57) reasons.push('黄みが青みより強めに出ています');
-    else if(res.warm<=43) reasons.push('青みが黄みより強めに出ています');
-    else reasons.push('黄みと青みはほぼ同じくらいで、中間寄りの肌色です');
-    if(res.L>=64) reasons.push('肌の明るさは明るめです');
-    else if(res.L<52) reasons.push('肌の明るさは落ち着いた深めです');
-    else reasons.push('肌の明るさは中くらいです');
-    if(C>=24) reasons.push('色の鮮やかさがはっきり出ています');
-    else if(C<=15) reasons.push('鮮やかさは控えめで、やわらかい色みです');
-    else if(res.a>=17) reasons.push('頬の赤み（血色感）がやや強めに出ています');
-    else reasons.push('鮮やかさは中くらいで、穏やかな色みです');
-    res.reasons=reasons.slice(0,3);
-    document.getElementById('reasonsList').innerHTML=res.reasons.map(function(x){return '<li>'+x+'</li>'}).join('');
-    // confidence -> renamed as a relative stability score (R-3)
-    document.getElementById('confVal').textContent=res.conf;
-    document.getElementById('confLabel').textContent=res.conf>=80?'手ごたえ：高い':(res.conf>=60?'手ごたえ：ふつう':'手ごたえ：低め');
-    document.getElementById('confRingFg').style.strokeDashoffset=(188.5*(1-res.conf/100)).toFixed(1);
-    // season probabilities
-    var order=Object.keys(res.probs).sort(function(x,y){return res.probs[y]-res.probs[x]});
-    document.getElementById('seasonBars').innerHTML=order.map(function(k){
-      var tt=TYPES[k];
-      return '<div class="seasonRow'+(k===res.typeKey?' best':'')+'"><span>'+tt.title+'</span><span class="bar"><i style="width:'+res.probs[k].toFixed(0)+'%;background:'+(k===res.typeKey?'var(--ink)':'var(--bar-idle)')+'"></i></span><span>'+res.probs[k].toFixed(0)+'%</span></div>';
-    }).join('');
-    // borderline note
-    var bn=document.getElementById('borderNote');
-    var secondKey=order[1];
-    if(res.warm>43&&res.warm<57){
-      bn.innerHTML='<b>イエベ／ブルベの中間寄りです。</b>黄み・青みの差が小さいため、照明や写真によって結果が揺れやすいタイプです。次点は「'+TYPES[secondKey].title+'」。';
-      bn.classList.add('show');
-    }else if(res.margin<12){
-      bn.innerHTML='<b>「'+t.title+'」と「'+TYPES[secondKey].title+'」が僅差でした。</b>（差 '+res.margin.toFixed(0)+'ポイント）どちらの色も比較的似合う可能性があります。';
-      bn.classList.add('show');
-    }else{ bn.classList.remove('show'); bn.innerHTML=''; }
-    // quality list
-    var qItems=res.quality.slice();
-    if(res.multiCount&&res.multiCount>1) qItems.unshift({ok:true,text:res.multiCount+'枚の写真を平均し、照明の偏りを相殺しました'});
-    if(res.droppedNote) qItems.push({ok:false,text:res.droppedNote});
-    document.getElementById('qualityList').innerHTML=qItems.map(function(q){
-      return '<li><span class="q-badge '+(q.ok?'q-ok':'q-warn')+'">'+(q.ok?'OK':'注意')+'</span><span>'+q.text+'</span></li>';
-    }).join('');
-    // palette & virtual draping
-    document.getElementById('paletteSub').textContent=t.paletteSub;
-    var palEl=document.getElementById('palette');
-    palEl.innerHTML=t.palette.map(function(p){
-      return '<button type="button" class="swatch" data-hex="'+p[0]+'" data-name="'+p[1]+'" data-role="'+p[2]+'" aria-label="'+p[1]+' '+p[0]+' を試着してコピー"><i style="background:'+p[0]+'"></i><span>'+p[1]+'<span class="hex">'+p[0]+'</span><small>'+p[2]+'</small></span></button>';
-    }).join('');
-    Array.prototype.forEach.call(palEl.querySelectorAll('.swatch'),function(sw){
-      sw.addEventListener('click',function(){
-        var h=sw.getAttribute('data-hex'), nm=sw.getAttribute('data-name'), rl=sw.getAttribute('data-role');
-        setDrape(h, nm, h+'（'+rl+'・似合う色）', h);
-        copyText(h,'HEX '+h+'（'+nm+'）をコピーしました');
-      });
-    });
-
-    // Virtual Drape quick comparison pills
-    var bestSw=t.palette[1]||t.palette[0];
-    var baseSw=t.palette[0];
-    var avoidSw=t.avoid[0];
-    var quickEl=document.getElementById('drapeQuick');
-    if(quickEl){
-      var quickItems=[
-        {id:bestSw[1], label:'似合う代表色', bg:bestSw[0], dot:bestSw[0], meta:bestSw[0]+'（'+bestSw[2]+'・似合う色）', hex:bestSw[0]},
-        {id:baseSw[1], label:'似合う白・ベース', bg:baseSw[0], dot:baseSw[0], meta:baseSw[0]+'（'+baseSw[2]+'）', hex:baseSw[0]},
-        {id:'ゴールド（黄み金属）', label:'ゴールド', bg:'linear-gradient(135deg,#F7E09E,#D4A438 55%,#9C6F19)', dot:'#D4A438', meta:res.warm>=50?'肌になじみ血色感が引き立ちます（◎おすすめ）':'華やかさを足したいときのアクセントに', hex:''},
-        {id:'シルバー（青み金属）', label:'シルバー', bg:'linear-gradient(135deg,#F3F6FA,#BCC6D4 55%,#7D8897)', dot:'#BCC6D4', meta:res.warm<50?'透明感とツヤが引き立ちます（◎おすすめ）':'涼しげに引き締めたいときのアクセントに', hex:''},
-        {id:'苦手色：'+avoidSw[1], label:'苦手色と比較', bg:avoidSw[0], dot:avoidSw[0], meta:avoidSw[0]+'（顔まわりは避けたい色）', hex:''}
-      ];
-      quickEl.innerHTML=quickItems.map(function(item){
-        return '<button type="button" class="drapePill" data-drape-id="'+item.id+'"><i style="background:'+item.dot+'"></i>'+item.label+'</button>';
-      }).join('');
-      Array.prototype.forEach.call(quickEl.querySelectorAll('.drapePill'),function(btn,idx){
-        btn.addEventListener('click',function(){
-          var it=quickItems[idx];
-          setDrape(it.bg, it.id, it.meta, it.hex);
-        });
-      });
-    }
-    setDrape(bestSw[0], bestSw[1], bestSw[0]+'（'+bestSw[2]+'・似合う色）', bestSw[0]);
-
-    document.getElementById('makeupList').innerHTML=t.makeup.map(function(x){return '<li>'+x+'</li>'}).join('');
-    document.getElementById('fashionList').innerHTML=t.fashion.map(function(x){return '<li>'+x+'</li>'}).join('');
-    var avoidEl=document.getElementById('avoidList');
-    avoidEl.innerHTML=t.avoid.map(function(a){
-      return '<button type="button" class="avoidChip" style="background:'+a[0]+'" data-hex="'+a[0]+'" data-name="'+a[1]+'" title="'+a[1]+'（タップで顔まわりに試着）" aria-label="苦手な色 '+a[1]+' を試着"></button>';
-    }).join('');
-    Array.prototype.forEach.call(avoidEl.querySelectorAll('.avoidChip'),function(ch){
-      ch.addEventListener('click',function(){
-        var h=ch.getAttribute('data-hex'), nm=ch.getAttribute('data-name');
-        setDrape(h, '苦手色：'+nm, h+'（顔まわりは避けたい色）', '');
-        toast('苦手色「'+nm+'」を顔まわりにあてました');
-      });
-    });
-    document.getElementById('avoidText').textContent=t.avoidText+'（'+t.avoid.map(function(a){return a[1]}).join(' / ')+'）';
-    // runner-up shown on equal footing when close or low confidence (R-3)
-    var ru=document.getElementById('runnerUp');
-    if(res.margin<15||res.conf<60){
-      var st=TYPES[secondKey];
-      ru.innerHTML='<h3 style="margin:0 0 4px;font-size:var(--fs-body)">もう一つの候補：「'+st.title+'」</h3><p style="margin:0;font-size:var(--fs-small);color:var(--muted)">近さ '+res.probs[secondKey].toFixed(0)+'% と僅差でした。こちらの色も比較的似合う可能性があります（タップで試着・コピー）。</p><div class="runnerSwatches">'+st.palette.slice(0,4).map(function(p){return '<button type="button" style="background:'+p[0]+'" data-hex="'+p[0]+'" data-name="'+p[1]+'" title="'+p[1]+' '+p[0]+'" aria-label="'+p[1]+' '+p[0]+' を試着してコピー"></button>'}).join('')+'</div><p style="margin:6px 0 0;font-size:var(--fs-small);color:var(--muted)">'+st.palette.slice(0,4).map(function(p){return p[1]+' '+p[0]}).join(' / ')+'</p>';
-      Array.prototype.forEach.call(ru.querySelectorAll('.runnerSwatches button'),function(rb){
-        rb.addEventListener('click',function(){
-          var h=rb.getAttribute('data-hex'), nm=rb.getAttribute('data-name');
-          setDrape(h, nm+'（'+st.title+'）', h+'（もう一つの候補の色）', '');
-          copyText(h,'HEX '+h+'（'+nm+'）をコピーしました');
-        });
-      });
-      ru.classList.add('show');
-    }else{ ru.classList.remove('show'); ru.innerHTML=''; }
-    // comparison with the previous result (R-7)
-    var cn=document.getElementById('compareNote');
-    if(prevSummary){
-      cn.innerHTML='<b>前回との比較：</b>前回は「'+prevSummary.title+'」（手ごたえスコア '+prevSummary.conf+'）。今回は「'+t.title+'」でした。'+(prevSummary.key===res.typeKey?'同じタイプで、判定は安定しています。':'タイプが変わりました。照明や写真の状態で揺れることがあるため、両方の候補の色を試すのがおすすめです。');
-      cn.classList.add('show');
-    }else{ cn.classList.remove('show'); cn.innerHTML=''; }
-    var mf=document.getElementById('moreFold');
-    if(mf) mf.style.display=(ru.classList.contains('show')||cn.classList.contains('show'))?'':'none';
-    prevSummary={key:res.typeKey,title:t.title,conf:res.conf};
+    var order=Object.keys(res.probs).sort(function(x,y){ return res.probs[y]-res.probs[x]; });
+    res.second=order.filter(function(k){ return k!==res.typeKey; })[0];
+    var second=TYPES[res.second], tentative=(res.conf<60||res.margin<12);
+    var middle=(res.warm>43&&res.warm<57), close=(res.margin<15||res.conf<60||middle);
     lastRes=res; hasResult=true; resultPhotoVersion=photoVersion;
+
+    // 似合う色
+    $('resultTitle').textContent=t.title;
+    $('resultDesc').textContent=tentative?('の可能性が高めです。次に近いのは'+second.title+'です。'):t.desc;
+    showSet('best');
+
+    // 使い方
+    $('useTitle').textContent=t.title+'の選び方';
+    $('paletteSub').textContent=t.paletteSub;
+    var rows=t.use.concat([['苦手な色',t.avoidText,t.avoid.map(function(a){ return a[0]; })]]);
+    $('useList').innerHTML=rows.map(function(u){
+      return '<li><span class="cut" aria-hidden="true">'+u[2].map(function(c){ return '<i style="background:'+c+'"></i>'; }).join('')+'</span><div><strong>'+u[0]+'</strong><p class="sub">'+u[1]+'</p></div></li>';
+    }).join('');
+
+    // 理由
+    var C=Math.sqrt(res.a*res.a+res.b*res.b);
+    $('reasonTitle').textContent=res.warm>=57?'肌の黄みが、青みより強め':(res.warm<=43?'肌の青みが、黄みより強め':'肌の黄みと青みは、同じくらい');
+    $('diagTone').textContent=middle?'ほぼ中間':(res.warm>=50?'黄み寄り':'青み寄り');
+    $('diagLight').textContent=res.L>64?'明るめ':(res.L<52?'深め':'ふつう');
+    $('diagSat').textContent=C>=24?'鮮やか':(C<=15?'穏やか':'ふつう');
+    $('barTone').style.left=clamp(res.warm,3,97)+'%';
+    $('barLight').style.left=clamp(res.L,3,97)+'%';
+    $('barSat').style.left=clamp(C/40*100,3,97)+'%';
+    $('confLabel').textContent=(res.conf>=80?'高い':(res.conf>=60?'ふつう':'低め'))+'（'+res.conf+'）';
+    $('runnerUp').hidden=!close;
+    if(close){
+      $('runnerText').textContent=(middle?'黄みと青みの差が小さく、写真で結果が変わりやすい肌色です。':'')+second.title+'の色も、似合う可能性があります。';
+      $('runnerBtn').textContent=second.title+'の色をあてる';
+    }
+    $('compareNote').hidden=!prevSummary;
+    if(prevSummary){
+      $('compareNote').textContent='前回は'+prevSummary.title+'（安定度'+prevSummary.conf+'）でした。'+(prevSummary.key===res.typeKey?'今回も同じタイプです。':'照明や写真で変わることがあります。両方の色をあてて比べてください。');
+    }
+    prevSummary={key:res.typeKey,title:t.title,conf:res.conf};
+    $('seasonBars').innerHTML=order.map(function(k){
+      var v=res.probs[k].toFixed(0);
+      return '<div class="near'+(k===res.typeKey?' best':'')+'"><span>'+TYPES[k].title+'</span><span class="fill"><i style="width:'+v+'%"></i></span><span>'+v+'%</span></div>';
+    }).join('');
+
+    // くわしい測定
+    var hex='#'+[res.r,res.g,res.bl].map(function(v){return clamp(Math.round(v),0,255).toString(16).padStart(2,'0')}).join('').toUpperCase();
+    res.hex=hex;
+    $('skinChip').style.background=hex;
+    $('skinHex').textContent=hex;
+    $('skinNote').textContent=(res.multiCount>1)?res.multiCount+'枚の写真から測った、平均の肌の色':'顔の'+res.regions+'か所から測った、平均の肌の色';
+    $('diagRed').textContent=res.a>=19?'強め':(res.a<=12?'控えめ':'ふつう');
+    var uni=Math.round(clamp(100-((res.spreadB||0)*6+(res.spreadL||0)*1.5),5,100));
+    $('diagEven').textContent=uni>=70?'そろっている':(uni>=45?'ややばらつく':'ばらつく');
+    var castPct=Math.round((res.cast||0)*100);
+    $('diagCast').textContent=castPct<=5?'ほぼなし':'約'+castPct+'%';
+    $('diagHair').textContent=res.hairLab?hairCategory(res.hairLab):'測れませんでした';
+    $('diagEye').textContent=res.eyeLab?eyeCategory(res.eyeLab):'測れませんでした';
+    var dLh=res.hairLab?Math.abs(res.L-res.hairLab.L):null;
+    $('diagContrast').textContent=dLh===null?'測れませんでした':(dLh>=36?'大きい':(dLh>=20?'ふつう':'小さい'));
+
+    // 端末AIへの入力と、保存・共有の文に使う短い理由
+    var reasons=[];
+    reasons.push(res.warm>=57?'黄みが青みより強め':(res.warm<=43?'青みが黄みより強め':'黄みと青みは同じくらい'));
+    reasons.push(res.L>=64?'肌は明るめ':(res.L<52?'肌は深め':'肌の明るさは中くらい'));
+    reasons.push(C>=24?'色みは鮮やか':(C<=15?'色みは穏やか':(res.a>=17?'頬の赤みがやや強め':'鮮やかさは中くらい')));
+    res.reasons=reasons;
+
+    // 写真の状態
+    var qItems=res.quality.slice();
+    if(res.multiCount>1) qItems.unshift({ok:true,text:res.multiCount+'枚の写真を平均しました'});
+    if(res.droppedNote) qItems.push({ok:false,text:res.droppedNote});
+    $('qualityList').innerHTML=qItems.map(function(q){ return '<li>'+(q.ok?'':'<b>注意：</b>')+q.text+'</li>'; }).join('');
+    each(document.querySelectorAll('#tabReason details'),function(d){ d.open=false; });
+
     syncPhotoUI();
     showResultView(true);
     scheduleAiExplain(res);
     scheduleAiAdvice(res);
   }
+  $('runnerBtn').addEventListener('click',function(){
+    setTab('color');
+    showSet('runner',TYPES[lastRes.second].first||1);
+  });
 
   /* Stage 2 (v1.9.0): on-device Nano writes a fuller explanation from the
      measured values only. The verdict itself stays with the numeric path. */
   function scheduleAiExplain(res){
     var fold=document.getElementById('aiFold');
-    if(fold){ fold.style.display='none'; fold.open=false; }
+    if(fold){ fold.hidden=true; fold.open=false; }
     if(!(window.PccBridge && PccBridge.mlNanoStatus)) return;
     var t=TYPES[res.typeKey];
     var tone=res.warm>=57?'黄み寄り':(res.warm<=43?'青み寄り':'黄みと青みは中間くらい');
@@ -2267,7 +1890,7 @@
       return nativeCall('mlNanoExplain',[prompt],32000).then(function(r){
         if(r && r.ok && r.text && fold && alive()){
           document.getElementById('aiExplainText').textContent=r.text;
-          fold.style.display='';
+          fold.hidden=false;
         }
       });
     }
@@ -2286,9 +1909,10 @@
     var el=document.getElementById('aiAdviceText');
     if(!el) return;
     if(!(window.PccBridge && PccBridge.mlNanoStatus)){
-      el.textContent='アプリ版でのみ使えます。';
+      document.getElementById('aiAdvice').hidden=true;
       return;
     }
+    document.getElementById('aiAdvice').hidden=false;
     el.textContent='考え中です…';
     var t=TYPES[res.typeKey];
     var tone=res.warm>=57?'黄み寄り':(res.warm<=43?'青み寄り':'黄みと青みは中間くらい');
@@ -2325,32 +1949,22 @@
     }).catch(function(){});
   }
 
-  var anaOverlay=document.getElementById('analyzeOverlay');
-  var anaText=document.getElementById('anaText');
-  var anaStage=0;
-  var ANA_STAGES=['肌の色を分析しています','照明の色かぶりを補正しています','似合う色を詳しく調べています'];
+  /* ---------- 判定中：4タイプの布を1枚ずつ重ねる ---------- */
+  var ANA_COLORS=['#FF8A5B','#A8C3E0','#8A8B4A','#304FFE'];
+  var ANA_TEXT=['肌の色を測っています','照明の色を打ち消しています','黄みと青みを比べています','4つのタイプと比べています'];
   function pccBuzz(pattern){
     try{ if(window.PccBridge && PccBridge.vibrate){ PccBridge.vibrate(pattern); return; } }catch(e){}
     try{ if(navigator.vibrate){ navigator.vibrate(pattern.split(',').map(function(n){ return parseInt(n,10)||0; })); } }catch(e){}
   }
-  function anaSwapText(t){
-    if(!anaText) return;
-    anaText.textContent=t;
-    anaText.classList.remove('swap'); void anaText.offsetWidth; anaText.classList.add('swap');
-  }
   function anaShowStage(i){
-    anaStage=i;
-    anaSwapText(ANA_STAGES[i]);
+    anaCloths=ANA_COLORS.slice(0,i+1);
+    $('anaText').textContent=ANA_TEXT[i];
     if(i>0) pccBuzz('0,12');
-    if(anaOverlay){ var ds=anaOverlay.querySelectorAll('.anaDots i'); Array.prototype.forEach.call(ds,function(d,j){ d.classList.toggle('on', j<=i); }); }
+    syncView();
   }
-  function anaFinish(){
-    if(!anaOverlay) return;
-    anaOverlay.classList.add('done');
-    anaSwapText('分析が終わりました！');
-    var ds=anaOverlay.querySelectorAll('.anaDots i');
-    Array.prototype.forEach.call(ds,function(d){ d.classList.add('on'); });
-    pccBuzz('0,35,70,55');
+  function endAnalyze(){
+    isAnalyzing=false; view='photo'; anaCloths=[];
+    syncPhotoUI();
   }
   analyzeBtn.addEventListener('click',function(){
     if(!photos.length || isAnalyzing) return;
@@ -2358,15 +1972,15 @@
     stopCamera();
     isAnalyzing=true;
     analyzeBtn.disabled=true;
+    view='analyzing';
+    var step=0, reduceMotion=window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     anaShowStage(0);
-    if(anaOverlay) anaOverlay.classList.add('show');
-    var anaIv=setInterval(function(){ anaShowStage(Math.min(2,anaStage+1)); },850);
+    var anaIv=setInterval(function(){ if(step<ANA_COLORS.length-1) anaShowStage(++step); },reduceMotion?320:660);
     pccBuzz('0,15');
-    var reduceMotion=window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    var minWait=reduceMotion ? 1800 : 2550;
+    var minWait=reduceMotion ? 1500 : 2760;
     var t0=Date.now();
 
-    // Yield one animation frame so the cut-in paints before heavy canvas pixel work
+    // Yield two animation frames so the first cloth paints before heavy canvas pixel work
     requestAnimationFrame(function(){
       requestAnimationFrame(function(){
         var jobs=photos.map(function(p){
@@ -2376,96 +1990,78 @@
           });
         });
         Promise.all(jobs).then(function(out){
-          var elapsed=Date.now()-t0;
-          var remain=Math.max(0, minWait-elapsed);
+          var remain=Math.max(0, minWait-(Date.now()-t0));
           setTimeout(function(){
             clearInterval(anaIv);
-            isAnalyzing=false;
-            analyzeBtn.disabled=false;
             var ok=out.filter(Boolean);
             if(!ok.length){
-              if(anaOverlay) anaOverlay.classList.remove('show');
-              showError('写真から肌色を読み取れませんでした。顔が大きく正面に写った、明るい写真でお試しください。');
-              errorBox.scrollIntoView({behavior:'smooth',block:'center'});
+              endAnalyze();
+              showError('肌の色を読み取れませんでした。顔が大きく正面に写った、明るい写真を選んでください。');
               return;
             }
-            anaFinish();
-            setTimeout(function(){
-              if(anaOverlay) anaOverlay.classList.remove('show','done');
-              render(aggregate(ok));
-            }, reduceMotion ? 250 : 620);
+            pccBuzz('0,35,70,55');
+            isAnalyzing=false;
+            render(aggregate(ok));
           }, remain);
         }).catch(function(){
-          clearInterval(anaIv); if(anaOverlay) anaOverlay.classList.remove('show');
-          isAnalyzing=false;
-          analyzeBtn.disabled=false;
-          showError('解析中に問題が起きました。別の写真でお試しください。');
-          errorBox.scrollIntoView({behavior:'smooth',block:'center'});
+          clearInterval(anaIv);
+          endAnalyze();
+          showError('判定できませんでした。別の写真を選んでください。');
         });
       });
     });
   });
 
-  /* ---------- save / share / re-diagnose (R-2, R-7) ---------- */
+  /* ---------- 保存・共有 ---------- */
   function summaryText(){
     if(!lastRes) return '';
     var t=TYPES[lastRes.typeKey];
-    var lines=['【パーソナルカラー判定結果】','タイプ：'+t.title+'（'+(lastRes.warm>=50?'イエベ':'ブルベ')+'）','判定の手ごたえスコア：'+lastRes.conf+' / 100（正解の確率ではなく、判定の安定度の目安です）','肌色サンプル：'+document.getElementById('skinHex').textContent];
-    if(lastRes.reasons && lastRes.reasons.length){
-      lines.push('','なぜこの結果になったか：');
-      lastRes.reasons.forEach(function(r){ lines.push('✓ '+r); });
-    }
+    var lines=['【パーソナルカラー判定結果】','タイプ：'+t.title,'判定の安定度：'+lastRes.conf+' / 100（正解の確率ではありません）','肌の色：'+lastRes.hex,'','理由：'];
+    lastRes.reasons.forEach(function(r){ lines.push('・'+r); });
     lines.push('','似合う色：');
     t.palette.forEach(function(p){ lines.push('・'+p[1]+' '+p[0]+'（'+p[2]+'）'); });
-    lines.push('','※ 本診断は目安であり、プロの対面診断の代わりではありません。');
+    lines.push('','※ 結果は目安です。プロの対面診断の代わりにはなりません。');
     return lines.join('\n');
   }
-  function roundRectPath(c,x,y,w,h,r){ c.beginPath(); c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r); c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath(); }
   function drawResultImage(){
-    var t=TYPES[lastRes.typeKey];
-    var cv=document.createElement('canvas'); cv.width=1080; cv.height=1540;
+    var t=TYPES[lastRes.typeKey], main=t.palette[bestIndex()][0];
+    var cv=document.createElement('canvas'); cv.width=1080; cv.height=1350;
     var c=cv.getContext('2d');
-    c.fillStyle='#FFFBF6'; c.fillRect(0,0,1080,1540);
-    var grad=c.createLinearGradient(0,0,1080,410);
-    t.heroStops.forEach(function(s){ grad.addColorStop(s[1],s[0]); });
-    c.fillStyle=grad; c.fillRect(0,0,1080,410);
-    c.fillStyle='rgba(255,255,255,.92)'; c.font='700 30px "M PLUS Rounded 1c", sans-serif'; c.fillText(t.en,60,96,960);
-    c.fillStyle='#FFFFFF'; c.font='800 88px "M PLUS Rounded 1c", sans-serif'; c.fillText(t.title,60,210,960);
-    c.font='700 34px "M PLUS Rounded 1c", sans-serif'; c.fillText((lastRes.warm>=50?'イエベ（黄み）タイプ':'ブルベ（青み）タイプ')+' — '+t.desc,60,285,960);
-    c.font='500 28px "M PLUS Rounded 1c", sans-serif'; c.fillText('判定の手ごたえスコア '+lastRes.conf+' / 100（安定度の目安）',60,348,960);
-
-    var hex=document.getElementById('skinHex').textContent;
-    c.fillStyle=hex; roundRectPath(c,60,450,130,130,24); c.fill();
-    c.strokeStyle='#EADDD0'; c.lineWidth=2; roundRectPath(c,60,450,130,130,24); c.stroke();
-    c.fillStyle='#221C18'; c.font='800 38px "M PLUS Rounded 1c", sans-serif'; c.fillText('肌色サンプル '+hex,220,505,800);
-    c.font='500 26px "M PLUS Rounded 1c", sans-serif'; c.fillStyle='#7A6E64';
-    var rList=lastRes.reasons||[];
-    if(rList.length){
-      c.fillText('✓ '+rList.join(' ／ '),220,552,800);
-    }else{
-      c.fillText('写真から抽出した平均の肌色',220,552,800);
+    function font(w,px){ c.font=w+' '+px+'px "Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",sans-serif'; }
+    function cloth(y,s,fill){
+      c.save(); c.translate(540,y); c.scale(s,s); c.fillStyle=fill; c.fill(new Path2D(CLOTH_D));
+      c.fillStyle='rgba(0,0,0,.09)'; c.fill(new Path2D(FOLD_D)); c.restore();
     }
-
-    c.fillStyle='#221C18'; c.font='800 44px "M PLUS Rounded 1c", sans-serif'; c.fillText('あなたに似合う色',60,670,960);
+    c.fillStyle='#D9DADB'; c.fillRect(0,0,1080,1350);
+    cloth(20,3.6,main);
+    var ink=inkFor(main);
+    c.fillStyle=ink;
+    font(900,132); c.fillText(t.title,72,430,936);
+    font(500,40); c.fillText(t.desc,72,504,936);
+    font(500,32); c.fillText(lastRes.reasons.join('、'),72,560,936);
+    cloth(590,3.6,'#FAFAFA');
+    c.fillStyle='#1B1B1C';
     t.palette.forEach(function(p,i){
-      var col=i%4,row=Math.floor(i/4);
-      var x=60+col*245,y=710+row*260;
-      c.fillStyle='#FFFFFF'; roundRectPath(c,x,y,215,225,18); c.fill();
-      c.fillStyle=p[0]; roundRectPath(c,x,y,215,120,18); c.fill();
-      c.strokeStyle='#EADDD0'; c.lineWidth=2; roundRectPath(c,x,y,215,225,18); c.stroke();
-      c.fillStyle='#221C18'; c.font='700 24px "M PLUS Rounded 1c", sans-serif'; c.fillText(p[1],x+14,y+156,187);
-      c.font='800 22px "M PLUS Rounded 1c", sans-serif'; c.fillText(p[0],x+14,y+186,187);
-      c.fillStyle='#7A6E64'; c.font='500 20px "M PLUS Rounded 1c", sans-serif'; c.fillText(p[2],x+14,y+212,187);
+      var x=72+(i%4)*240, y=850+Math.floor(i/4)*200;
+      c.beginPath(); c.arc(x+46,y+46,46,0,Math.PI*2); c.fillStyle=p[0]; c.fill();
+      c.strokeStyle='#8E9195'; c.lineWidth=2; c.stroke();
+      c.fillStyle='#1B1B1C'; font(700,27); c.fillText(p[1],x,y+130,222);
+      c.fillStyle='#4B4E51'; font(500,25); c.fillText(p[0],x,y+162,222);
     });
-    c.fillStyle='#7A6E64'; c.font='500 24px "M PLUS Rounded 1c", sans-serif';
-    c.fillText('※ 本診断は目安であり、プロの対面診断の代わりではありません。',60,1445,960);
-    c.fillText(new Date().toLocaleDateString('ja-JP')+' 判定 — ブルベ・イエベ判定アプリ',60,1488,960);
+    c.fillStyle='#4B4E51'; font(500,26);
+    c.fillText(new Date().toLocaleDateString('ja-JP')+' 判定　安定度 '+lastRes.conf+' / 100　結果は目安です',72,1302,936);
     return cv;
   }
-  document.getElementById('saveImgBtn').addEventListener('click',function(){
-    if(!lastRes){ toast('まず判定してください'); return; }
+  var shareDialog=$('shareDialog');
+  function openDialog(d){ if(d.showModal) d.showModal(); else d.setAttribute('open',''); }
+  function closeDialog(d){ if(d.close) d.close(); else d.removeAttribute('open'); }
+  $('openShareBtn').addEventListener('click',function(){ openDialog(shareDialog); });
+  $('shareCloseBtn').addEventListener('click',function(){ closeDialog(shareDialog); });
+  shareDialog.addEventListener('click',function(e){ if(e.target===shareDialog) closeDialog(shareDialog); });
+  $('saveImgBtn').addEventListener('click',function(){
+    if(!lastRes) return;
     var cv=drawResultImage();
-    function save(href){ var a=document.createElement('a'); a.href=href; a.download='personal-color-result.png'; document.body.appendChild(a); a.click(); document.body.removeChild(a); toast('結果画像を保存しました'); }
+    function save(href){ var a=document.createElement('a'); a.href=href; a.download='personal-color-result.png'; document.body.appendChild(a); a.click(); document.body.removeChild(a); closeDialog(shareDialog); toast('画像を保存しました'); }
     if(cv.toBlob){
       cv.toBlob(function(blob){
         if(!blob){ save(cv.toDataURL('image/png')); return; }
@@ -2474,11 +2070,12 @@
     }else save(cv.toDataURL('image/png'));
   });
   document.getElementById('shareBtn').addEventListener('click',function(){
-    if(!lastRes){ toast('まず判定してください'); return; }
+    if(!lastRes) return;
+    closeDialog(shareDialog);
     var text=summaryText();
     function shareFallback(err){
       if(err && err.name==='AbortError') return;
-      copyText(text,'結果テキストをコピーしました');
+      copyText(text,'結果をコピーしました');
     }
     if(navigator.share){
       var cv=drawResultImage();
@@ -2502,27 +2099,27 @@
         navigator.share({text:text}).catch(shareFallback);
       }
     }else{
-      copyText(text,'共有に対応していないため、結果テキストをコピーしました');
+      copyText(text,'共有できないため、結果をコピーしました');
     }
   });
-  document.getElementById('copyTextBtn').addEventListener('click',function(){
-    if(!lastRes){ toast('まず判定してください'); return; }
-    copyText(summaryText(),'結果テキストをコピーしました');
+  $('copyTextBtn').addEventListener('click',function(){
+    closeDialog(shareDialog);
+    copyText(summaryText(),'結果をコピーしました');
   });
-  document.getElementById('replaceBtn').addEventListener('click',function(){ leaveResultView('replace'); });
-  document.getElementById('addMoreBtn').addEventListener('click',function(){
-    if(photos.length>=MAX_PHOTOS) return;
-    leaveResultView('add');
-  });
-  document.getElementById('backToPhotoBtn').addEventListener('click',function(){ leaveResultView(null); });
+  $('backBtn').addEventListener('click',function(){ leaveResultView(); });
   viewResultBtn.addEventListener('click',function(){ showResultView(true); });
-  document.getElementById('staleReanalyzeBtn').addEventListener('click',function(){
+  $('staleReanalyzeBtn').addEventListener('click',function(){
     pendingFocusAnalyze=true;
-    leaveResultView(null);
+    leaveResultView();
   });
+
+  /* 最初の表示は動かさずに置く */
+  stageEl.classList.add('noanim');
+  syncPhotoUI();
+  requestAnimationFrame(function(){ requestAnimationFrame(function(){ stageEl.classList.remove('noanim'); }); });
+  if(document.fonts&&document.fonts.ready) document.fonts.ready.then(function(){ relayout(); });
 })();
 </script>
-
 <script>
 (function(){
   var OB_KEY='pcc_ob_v', OB_VER='1';
@@ -2545,13 +2142,20 @@
   var nextBtn=document.getElementById('obNextBtn');
   var ctas=document.getElementById('obCtas');
   var praiseEl=document.getElementById('obPraise');
+  var S=window._pccStage, obPanel=document.getElementById('obPanel');
+  var obStage=new S.Stage(document.getElementById('obStage'));
+  obStage.setShot('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 390 520%22%3E%3Cpath d=%22M98 250C78 96 140 48 200 48s118 52 96 210c-3 60 8 104 20 132H78c12-34 22-84 20-140z%22 fill=%22%233b302f%22/%3E%3Cpath d=%22M160 300h74v84c0 20-74 20-74 0z%22 fill=%22%23d9ab9c%22/%3E%3Cpath d=%22M20 520c6-84 74-112 140-134 18 24 56 24 74 0 66 22 130 50 136 134z%22 fill=%22%23e9eaeb%22/%3E%3Cpath d=%22M160 384c18 26 56 26 74 0l10 4c-16 40-78 40-94 0z%22 fill=%22%23e6bcae%22/%3E%3Cpath d=%22M122 200c0-76 32-104 76-104s74 28 74 104c0 78-40 140-75 140s-75-62-75-140z%22 fill=%22%23ecc6b9%22/%3E%3Cpath d=%22M116 214c4-60 40-78 82-122 14 50 60 58 80 122 8-90-20-142-80-142s-92 52-82 142z%22 fill=%22%233b302f%22/%3E%3Cg fill=%22none%22 stroke=%22%233b302f%22 stroke-width=%224%22 stroke-linecap=%22round%22%3E%3Cpath d=%22M148 190q14-8 28-2M220 188q14-6 28 2%22/%3E%3C/g%3E%3Cg fill=%22%233b302f%22%3E%3Cellipse cx=%22163%22 cy=%22212%22 rx=%228%22 ry=%226%22/%3E%3Cellipse cx=%22233%22 cy=%22212%22 rx=%228%22 ry=%226%22/%3E%3C/g%3E%3Cpath d=%22M198 216l-7 38q7 5 14 1%22 fill=%22none%22 stroke=%22%23cf9d8f%22 stroke-width=%223.5%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M176 286q11-9 22-4 11-5 22 4-22 20-44 0z%22 fill=%22%23c4767f%22/%3E%3C/svg%3E');
+  function obLayout(){ obStage.layout({contentTop:obPanel.offsetTop, img:{w:390,h:520}, face:{cx:198,chin:340,w:150}, clip:false}); }
+  function setObCloths(list){ obStage.setCloths(list); S.paintOn(obPanel,list[list.length-1]); obLayout(); }
+  if(window.ResizeObserver) new ResizeObserver(obLayout).observe(obPanel);
+  window.addEventListener('resize',obLayout);
   var TOTAL=pages.length, cur=1, choice=null, advancing=false;
 
   var MATCH={
-    lip:{echo:'「リップの色がしっくりこない」あなたには', title:'そんなあなたに、このアプリがぴったりです', sub:'写真の色を実測して傾向を出すので、似合うリップの方向が分かります。'},
-    clothes:{echo:'「服の色で顔がくすんで見える」あなたには', title:'そんなあなたに、このアプリがぴったりです', sub:'写真の色を実測して傾向を出すので、顔が明るく見える色が分かります。'},
-    metal:{echo:'「金と銀、どっちが似合う？」と気になるあなたには', title:'そんなあなたに、このアプリがぴったりです', sub:'写真の色を実測して傾向を出すので、金・銀の向きが分かります。'},
-    unknown:{echo:'まだわからない、というあなたも大丈夫', title:'まずは気軽に、様子見でどうぞ', sub:'写真の色を実測して傾向を出すので、考えるきっかけになります。'}
+    lip:{title:'このアプリの出番です', sub:'写真の色を測って、似合うリップの方向を出します。'},
+    clothes:{title:'このアプリの出番です', sub:'写真の色を測って、顔が明るく見える色を出します。'},
+    metal:{title:'このアプリの出番です', sub:'写真の色を測って、金と銀のどちらが合うかを出します。'},
+    unknown:{title:'まずは気軽に試せます', sub:'写真の色を測って、似合う色の方向を出します。'}
   };
   var praisePool={
     small:['ありがとう','いいですね','受け取りました'],
@@ -2584,14 +2188,15 @@
   function show(n){
     cur=Math.max(1,Math.min(TOTAL,n));
     pages.forEach(function(pg){ pg.classList.toggle('active', +pg.getAttribute('data-ob')===cur); });
-    backBtn.disabled = cur===1;
+    backBtn.style.visibility = cur===1?'hidden':'';
     var isChoice = cur===2, isLast = cur===TOTAL;
     nextBtn.hidden = isChoice || isLast;
     nextBtn.textContent = 'つぎへ';
     ctas.hidden = !isLast;
     if(isLast){ praise('big'); buzz(20); }
     renderDots();
-    var stage=document.getElementById('obStage'); if(stage) stage.scrollTop=0;
+    obPanel.scrollTop=0;
+    setObCloths(pages[cur-1].getAttribute('data-cloths').split(' '));
   }
   function openOb(fromHelp){
     if(window._pccStopCamera) window._pccStopCamera();
@@ -2630,7 +2235,7 @@
   });
 
   // Touch swipe navigation on onboarding stage
-  var stageEl=document.getElementById('obStage');
+  var stageEl=overlay.querySelector('.ob');
   var touchX0=null, touchY0=null;
   if(stageEl){
     stageEl.addEventListener('touchstart',function(e){
@@ -2660,15 +2265,15 @@
       buzz(15);
       var m=MATCH[choice]||MATCH.unknown;
       document.getElementById('obMatchTitle').textContent=m.title;
-      document.getElementById('obMatchSub').textContent=m.echo+'。'+m.sub;
+      document.getElementById('obMatchSub').textContent=m.sub;
       praise('mid');
       setTimeout(function(){ advancing=false; show(3); },380);
     });
   });
   Array.prototype.forEach.call(overlay.querySelectorAll('.obTile'),function(tile){
     tile.addEventListener('click',function(){
-      Array.prototype.forEach.call(overlay.querySelectorAll('.obTile'),function(t){ t.classList.remove('expanded'); });
-      tile.classList.add('expanded');
+      Array.prototype.forEach.call(overlay.querySelectorAll('.obTile'),function(t){ t.setAttribute('aria-pressed',t===tile?'true':'false'); });
+      setObCloths([tile.getAttribute('data-tile'),'plain']);
       buzz(12);
       praise('small');
     });
@@ -2777,7 +2382,6 @@
     if(helpDialog.showModal) helpDialog.showModal(); else helpDialog.setAttribute('open','');
   }
   document.getElementById('helpBtn').addEventListener('click',openHelp);
-  document.getElementById('helpBtnResult').addEventListener('click',openHelp);
   document.getElementById('helpCloseBtn').addEventListener('click',closeHelp);
   helpDialog.addEventListener('click',function(e){
     if(e.target===helpDialog) closeHelp();
@@ -2790,6 +2394,5 @@
   if(!obSeen()) openOb(false);
 })();
 </script>
-
 </body>
 </html>
