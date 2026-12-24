@@ -36,9 +36,9 @@ AIや顔認識モデルではなく、端末内での色測定です。
 - プロ診断との照合による正解率の検証は行っていません
 - 照明、ホワイトバランス、ファンデーション、フィルターによって結果は変わり得ます
 
-## デザイン
+## 目指す体験とデザイン
 
-見た目の方針は [docs/ART_DIRECTION.md](docs/ART_DIRECTION.md)、画面の部品は [docs/UI_CATALOG.md](docs/UI_CATALOG.md) にまとめています。
+目指す体験は [docs/EXPERIENCE.md](docs/EXPERIENCE.md)、今の差は [docs/EXPERIENCE_GAPS.md](docs/EXPERIENCE_GAPS.md) にまとめています。見た目の方針は [docs/ART_DIRECTION.md](docs/ART_DIRECTION.md)、画面の部品は [docs/UI_CATALOG.md](docs/UI_CATALOG.md) にまとめています。
 
 ## コントリビュート
 
