@@ -153,6 +153,16 @@
   .nowColor strong{display:block;font-size:19px;font-weight:700;line-height:1.4}
   .nowColor .hex{border:0;background:none;min-height:44px;padding:0;font-variant-numeric:tabular-nums}
   .nowColor .hex svg{width:20px;height:20px}
+  .swatches .add i{border-style:dashed;border-color:currentColor;display:grid;place-items:center}
+  .swatches .add svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+  .sets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+  .sets .btn{min-height:44px;font-size:var(--fs-small);padding:0}
+  .sets .btn[aria-pressed="true"]{border-width:3px}
+  /* 物の写真から色を取る */
+  #itemStage{background:var(--wall)}
+  #itemStage canvas{position:absolute;touch-action:none;cursor:crosshair}
+  #itemStage canvas:focus-visible{outline-offset:-4px}
+  .pickRing{position:absolute;width:32px;height:32px;margin:-16px 0 0 -16px;border-radius:50%;border:3px solid #fff;outline:2px solid #1B1B1C;pointer-events:none}
   #result #comparePanel{padding:0;gap:0}
   .sides{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
   .sides button{border:0;border-bottom:5px solid transparent;background:none;padding:8px 8px 7px;min-height:72px;text-align:center;line-height:1.4}
@@ -164,7 +174,7 @@
   #chooseSets>div{flex:1 1 100%}
   #chooseSets>.few{flex:0 1 auto}
   .choose .few .swatches button{flex:0 0 44px}
-  .choose .link{margin:0 auto}
+  .choose .link{flex:1 1 100%}
   .look{flex:1 1 100%;margin-bottom:8px}
   .look>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:4px}
   .look .btn{min-height:44px;font-size:var(--fs-small);padding:0 4px}
@@ -256,6 +266,7 @@
 <div class="app" id="app">
   <div class="stage" id="stage"></div>
   <div class="stage" id="stage2" hidden></div>
+  <div class="stage" id="itemStage" hidden></div>
   <p class="ovalText" id="ovalText">ここに<br>顔を合わせる</p>
 
   <div class="bar">
@@ -301,14 +312,24 @@
   <!-- カメラ -->
   <div class="panel" id="cameraPanel" hidden>
     <div class="head">
-      <h1>楕円に顔を合わせる</h1>
-      <p class="sub">明るい場所で、正面を向きます。</p>
+      <h1 id="camTitle">楕円に顔を合わせる</h1>
+      <p class="sub" id="camSub">明るい場所で、正面を向きます。</p>
     </div>
     <button type="button" class="btn main" id="shootBtn">撮影する</button>
     <div class="pair">
       <button type="button" class="btn slim" id="switchCamBtn">前後を切り替える</button>
       <button type="button" class="btn slim" id="closeCamBtn">やめる</button>
     </div>
+  </div>
+
+  <!-- 物の写真から色を取る -->
+  <div class="panel" id="itemPanel" hidden>
+    <div class="head">
+      <h1>写真の、取りたい色を押す</h1>
+      <p class="row"><span>影やつやを避けます。</span><span id="itemHex"></span></p>
+    </div>
+    <button type="button" class="btn main" id="itemUseBtn">この色を顔にあてる</button>
+    <button type="button" class="link" id="itemCancelBtn">やめる</button>
   </div>
 
   <!-- 判定中 -->
@@ -336,9 +357,11 @@
         <div aria-live="polite"><strong id="drapeName">—</strong><span id="drapeMeta"></span></div>
         <button type="button" class="hex withIcon" id="copyHexBtn"><span id="drapeHex"></span><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 00-1-1H5a1 1 0 00-1 1v10a1 1 0 001 1h3"/></svg></button>
       </div>
-      <div class="pair">
-        <button type="button" class="btn slim" data-set="avoid">苦手な色をあてる</button>
-        <button type="button" class="btn slim" data-set="metal">金と銀をあてる</button>
+      <div class="sets" role="group" aria-label="あてる色の種類">
+        <button type="button" class="btn" data-set="best">似合う色</button>
+        <button type="button" class="btn" data-set="avoid">苦手な色</button>
+        <button type="button" class="btn" data-set="metal">金と銀</button>
+        <button type="button" class="btn" data-set="mine">手持ち</button>
       </div>
       <button type="button" class="btn main" id="compareBtn">2色を並べて比べる</button>
     </div>
@@ -423,6 +446,16 @@
     <button type="button" class="btn" id="shareBtn">共有する</button>
     <button type="button" class="btn" id="copyTextBtn">文字でコピー</button>
     <button type="button" class="link" id="shareCloseBtn">閉じる</button>
+  </div>
+</dialog>
+
+<dialog id="itemDialog" aria-labelledby="itemDialogTitle">
+  <div class="sheet">
+    <h1 id="itemDialogTitle">手持ちの色をあてる</h1>
+    <p class="sub">服やリップを、明るい場所で大きく写します。</p>
+    <button type="button" class="btn main" id="itemCameraBtn">カメラで撮る</button>
+    <button type="button" class="btn" id="itemAlbumBtn">アルバムから選ぶ</button>
+    <button type="button" class="link" id="itemCloseBtn">やめる</button>
   </div>
 </dialog>
 
@@ -727,7 +760,7 @@
   var pendingLoads=0, loadGeneration=0, activeIdx=0;
   var hasResult=false, prevSummary=null, lastRes=null, isAnalyzing=false;
   var photoVersion=0, resultPhotoVersion=-1;
-  var view='photo', tab='color', menuOpen=false; // view: photo / camera / analyzing / result
+  var view='photo', tab='color', menuOpen=false; // view: photo / camera / analyzing / result / item
   var pushedResultEntry=false, pendingFocusAnalyze=false;
   var drape={set:'best',i:1,fill:'plain'}, anaCloths=[];
   var compare=null; // 2色を並べている間だけ {sides:[色,色], at:色を変える側}
@@ -740,17 +773,19 @@
   function currentPanel(){
     if(comparing()) return $('comparePanel');
     if(view==='camera') return cameraPanel;
+    if(view==='item') return $('itemPanel');
     if(view==='analyzing') return anaPanel;
     if(view==='result') return $(TABS.filter(function(t){ return t[0]===tab; })[0][2]);
     return photoPanel;
   }
   function relayout(){
+    if(view==='item'){ layoutItem(); return; }
     var p=photos[activeIdx]||photos[0]||null, panel=currentPanel();
     var o={contentTop:panel.offsetTop, cover:!(view==='result'&&tab!=='color'), headroom:56+(parseFloat(getComputedStyle(document.querySelector('.bar')).top)||0)-8};
     if(p && view!=='camera'){
       o.img={w:p.img.naturalWidth,h:p.img.naturalHeight};
       o.face=p.face||guessFace(p.img);
-    }else o.oval=(view==='camera')?'live':(view==='result'?'skin':'empty');
+    }else o.oval=(view==='camera')?(camFor==='item'?'':'live'):(view==='result'?'skin':'empty');
     o.skin=lastRes&&lastRes.hex; // 写真がないときは、測った肌の色を顔の代わりに置く
     if(view==='analyzing') o.reserve=ANA_COLORS.length;
     o.video=(view==='camera')?camVideo:null;
@@ -761,6 +796,7 @@
   }
   function syncView(){
     var p=photos[activeIdx]||photos[0]||null, inResult=view==='result';
+    $('itemPanel').hidden=$('itemStage').hidden=view!=='item';
     photoPanel.hidden=view!=='photo'; cameraPanel.hidden=view!=='camera'; anaPanel.hidden=view!=='analyzing';
     result.hidden=!inResult;
     TABS.forEach(function(t){
@@ -780,7 +816,7 @@
     emptyState.hidden=menuOpen||photos.length>0;
     readyState.hidden=menuOpen||photos.length===0;
     sourceMenu.hidden=!menuOpen;
-    $('backBtn').hidden=!inResult; $('openShareBtn').hidden=!inResult; $('helpBtn').hidden=(view==='camera'||view==='analyzing'||inResult);
+    $('backBtn').hidden=!inResult; $('openShareBtn').hidden=!inResult; $('helpBtn').hidden=view!=='photo';
     $('drapeThumbs').hidden=!(inResult&&tab==='color'&&photos.length>1);
     var bySkin=inResult&&!p;
     $('ovalText').hidden=!(!p&&(view==='photo'||(bySkin&&!cmp)));
@@ -831,7 +867,7 @@
   });
   if(window.ResizeObserver){
     var ro=new ResizeObserver(function(){ relayout(); });
-    [stageEl,photoPanel,cameraPanel,anaPanel,$('tabColor'),$('comparePanel')].forEach(function(e){ ro.observe(e); });
+    [stageEl,photoPanel,cameraPanel,anaPanel,$('itemPanel'),$('tabColor'),$('comparePanel')].forEach(function(e){ ro.observe(e); });
   }else window.addEventListener('resize',function(){ relayout(); });
 
   /* 布に合わせて写真を動かす（顔の位置の自動推定がずれたとき用） */
@@ -880,8 +916,14 @@
     if(pushedResultEntry) history.back(); else showPhotoView();
   }
   window.addEventListener('popstate',function(){
-    if(view!=='result') return;
+    var inItem=view==='item'||(view==='camera'&&camFor==='item');
+    if(view!=='result'&&!inItem) return;
     pushedResultEntry=false;
+    if(inItem){ // 色を取るのをやめて、結果に戻る
+      try{ history.pushState({pccView:'result'},''); pushedResultEntry=true; }catch(e){}
+      if(view==='camera') stopCamera(); else closeItem();
+      return;
+    }
     if(comparing()){ // 端末の「戻る」では、まず1色の表示に戻る
       try{ history.pushState({pccView:'result'},''); pushedResultEntry=true; }catch(e){}
       endCompare(); return;
@@ -960,7 +1002,7 @@
   $('srcCancelBtn').addEventListener('click',function(){ closeSourceMenu(); });
 
   /* ---------- camera capture (same pipeline as picked photos) ---------- */
-  var camStream=null, camFacing='user', camReplace=false;
+  var camStream=null, camFacing='user', camReplace=false, camFor='face'; // camFor: face / item（色を取る物）
 
   function loadPhotoFromUrl(url,name,isBlobUrl,replaceMode){
     var img=new Image();
@@ -992,14 +1034,21 @@
   function stopCamera(){
     if(camStream){ camStream.getTracks().forEach(function(t){ try{ t.stop(); }catch(e){} }); camStream=null; }
     camVideo.srcObject=null;
-    if(view==='camera'){ view='photo'; syncView(); }
+    if(view==='camera'){ view=camFor==='item'?'result':'photo'; syncView(); }
   }
 
   function startCamera(mode){
+    if(mode){
+      var next=mode==='item'?'item':'face';
+      if(next!==camFor) camFacing=next==='item'?'environment':'user';
+      camFor=next;
+      $('camTitle').textContent=next==='item'?'取りたい色を大きく写す':'楕円に顔を合わせる';
+      $('camSub').textContent=next==='item'?'影が入らない、明るい場所で撮ります。':'明るい場所で、正面を向きます。';
+    }
     if(mode==='replace') camReplace=true; else if(mode==='add') camReplace=false;
     hideError();
     closeSourceMenu();
-    if(!camReplace && photos.length>=MAX_PHOTOS){
+    if(camFor==='face' && !camReplace && photos.length>=MAX_PHOTOS){
       showError('写真は'+MAX_PHOTOS+'枚までです。「写真をすべて入れ替える」か、×で減らしてください。');
       return;
     }
@@ -1010,7 +1059,7 @@
       input.style.display='none';
       document.body.appendChild(input);
       input.addEventListener('change',function(){
-        if(input.files && input.files.length) handleFiles(input.files, camReplace);
+        if(input.files && input.files.length){ if(camFor==='item') loadItemFile(input.files[0]); else handleFiles(input.files, camReplace); }
         if(input.parentNode) input.parentNode.removeChild(input);
       });
       input.click();
@@ -1031,14 +1080,15 @@
         navigator.mediaDevices.getUserMedia({video:true,audio:false})
           .then(onStream)
           .catch(function(){
-            showError('カメラを使えませんでした。カメラの許可を確認するか、アルバムから選んでください。');
+            var msg='カメラを使えませんでした。カメラの許可を確認するか、アルバムから選んでください。';
+            if(camFor==='item') toast(msg); else showError(msg);
           });
       });
   }
 
   function capturePhoto(){
     if(!camVideo || !camVideo.videoWidth){ toast('カメラを準備しています。少し待ってください'); return; }
-    if(!camReplace && photos.length>=MAX_PHOTOS){
+    if(camFor==='face' && !camReplace && photos.length>=MAX_PHOTOS){
       stopCamera();
       showError('写真は'+MAX_PHOTOS+'枚までです。×で減らしてください。');
       return;
@@ -1052,6 +1102,7 @@
     if(camFacing==='user'){ cx.translate(cv.width,0); cx.scale(-1,1); }
     cx.drawImage(camVideo,0,0,cv.width,cv.height);
     stopCamera();
+    if(camFor==='item'){ openItem(cv,cv.width,cv.height); return; }
     if(cv.toBlob){
       cv.toBlob(function(blob){
         if(!blob){ loadPhotoFromUrl(cv.toDataURL('image/jpeg',0.92),'カメラで撮影した写真.jpg',false,camReplace); return; }
@@ -1063,7 +1114,7 @@
   }
 
   window._pccStopCamera=stopCamera;
-  window._pccShowPhotoView=function(){ if(view==='result') leaveResultView(); };
+  window._pccShowPhotoView=function(){ if(view==='item') closeItem(); else if(view==='result') leaveResultView(); };
   document.addEventListener('visibilitychange',function(){ if(document.hidden) stopCamera(); });
   window.addEventListener('pagehide',stopCamera);
 
@@ -1099,6 +1150,8 @@
 
   /* ---------- photo management ---------- */
   function handleFiles(fileList, replaceMode){
+    // 色を取る画面へのドロップや貼り付けは、顔ではなく物の写真として扱う
+    if(view==='item'||$('itemDialog').open){ if(fileList&&fileList[0]) loadItemFile(fileList[0]); return; }
     hideError();
     stopCamera();
     var files=Array.prototype.slice.call(fileList||[]);
@@ -1225,15 +1278,16 @@
     e.preventDefault();
     if(!e.relatedTarget || !app.contains(e.relatedTarget)) stageEl.classList.remove('over');
   });
+  function takesImage(){ return view==='photo'||view==='item'||$('itemDialog').open; }
   app.addEventListener('drop',function(e){
     e.preventDefault();
     stageEl.classList.remove('over');
     var f=e.dataTransfer && e.dataTransfer.files;
-    if(f && f.length && view==='photo') handleFiles(f, false);
+    if(f && f.length && takesImage()) handleFiles(f, false);
   });
   document.addEventListener('paste',function(e){
     var items=e.clipboardData && e.clipboardData.files;
-    if(items && items.length && view==='photo') handleFiles(items, false);
+    if(items && items.length && takesImage()) handleFiles(items, false);
   });
 
   /* ---------- 布を合わせるための顔の位置（判定には使わない） ---------- */
@@ -1960,6 +2014,7 @@
   function drapeSet(name){
     var t=TYPES[lastRes.typeKey], warm=lastRes.warm>=50;
     if(name==='avoid') return t.avoid.map(function(a){ return {fill:a[0],name:a[1],meta:'顔まわりは避けたい色',hex:a[0]}; });
+    if(name==='mine') return mine.map(function(m){ return {fill:m.hex,name:m.name,meta:'写真から取った色',hex:m.hex}; });
     if(name==='metal') return [
       {fill:'gold',dot:'#D4A438',name:'ゴールド',meta:warm?'肌になじみ、血色がよく見えます':'華やかさを足したいときに'},
       {fill:'silver',dot:'#BCC6D4',name:'シルバー',meta:warm?'涼しげに引き締めたいときに':'透明感とツヤが引き立ちます'}];
@@ -1969,7 +2024,7 @@
     }
     return t.palette.map(function(p){ return {fill:p[0],name:p[1],meta:p[2],hex:p[0]}; });
   }
-  var SET_LABEL={avoid:'苦手な色をあてる',metal:'金と銀をあてる'};
+  var mine=[], mineCount=0, MAX_MINE=7; // 手持ちの色 {hex,name}。開いている間だけ持つ
   function showSet(name,i){
     var items=drapeSet(name), pal=$('palette');
     drape.set=name;
@@ -1982,15 +2037,14 @@
       b.addEventListener('click',function(){ setDrape(items,n); });
       pal.appendChild(b);
     });
-    var usedBack=false;
-    each(document.querySelectorAll('[data-set]'),function(b){
-      var own=b.getAttribute('data-set');
-      // 似合う色以外を見ている間は、押したボタンが「戻す」になる
-      var back=name===own||(name==='runner'&&!usedBack);
-      if(back) usedBack=true;
-      b.textContent=back?'似合う色に戻す':SET_LABEL[own];
-      b.onclick=function(){ showSet(back?'best':own); };
-    });
+    if(name==='mine'){
+      var add=document.createElement('button');
+      add.type='button'; add.className='add'; add.setAttribute('aria-label','手持ちの色を追加');
+      add.innerHTML='<i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></i>';
+      add.addEventListener('click',askItem);
+      pal.appendChild(add);
+    }
+    each(document.querySelectorAll('[data-set]'),function(b){ b.setAttribute('aria-pressed',b.getAttribute('data-set')===name?'true':'false'); });
     setDrape(items,typeof i==='number'?i:(name==='best'?bestIndex():0));
   }
   function bestIndex(){ return TYPES[lastRes.typeKey].first||1; }
@@ -2002,15 +2056,102 @@
     $('drapeHex').textContent=it.hex||'';
     $('copyHexBtn').hidden=!it.hex;
     $('copyHexBtn').setAttribute('aria-label','色番号 '+(it.hex||'')+' をコピー');
-    each($('palette').children,function(b,n){ b.setAttribute('aria-pressed',n===i?'true':'false'); });
+    each($('palette').children,function(b,n){ if(n<items.length) b.setAttribute('aria-pressed',n===i?'true':'false'); });
     syncView();
   }
+  each(document.querySelectorAll('[data-set]'),function(b){
+    var own=b.getAttribute('data-set');
+    b.addEventListener('click',function(){ if(own==='mine'&&!mine.length) askItem(); else showSet(own); });
+  });
+
+  /* ---------- 手持ちの色：物の写真の、押した場所から色を取る ---------- */
+  var itemStageEl=$('itemStage'), itemStage=new Stage(itemStageEl), itemDialog=$('itemDialog');
+  var itemRing=document.createElement('span'); itemRing.className='pickRing';
+  itemStageEl.appendChild(itemRing);
+  var item=null; // {cv, at:[横,縦]（0〜1）, hex}
+  function askItem(){ openDialog(itemDialog); }
+  function loadItemFile(file){
+    if(!isImageFile(file)){ toast('画像ファイルを選んでください'); return; }
+    var url=URL.createObjectURL(file), img=new Image();
+    img.onload=function(){ URL.revokeObjectURL(url); if(img.naturalWidth) openItem(img,img.naturalWidth,img.naturalHeight); };
+    img.onerror=function(){ URL.revokeObjectURL(url); toast('その画像は読み込めませんでした。別の写真でお試しください'); };
+    img.src=url;
+  }
+  function openItem(src,w,h){
+    if(!hasResult) return;
+    if(itemDialog.open) closeDialog(itemDialog);
+    if(item) item.cv.remove();
+    var k=Math.min(1,1200/Math.max(w,h)), cv=document.createElement('canvas');
+    cv.width=Math.max(1,Math.round(w*k)); cv.height=Math.max(1,Math.round(h*k));
+    cv.getContext('2d',{willReadFrequently:true}).drawImage(src,0,0,cv.width,cv.height);
+    cv.tabIndex=0; cv.setAttribute('role','group');
+    cv.setAttribute('aria-label','色を取る写真。矢印キーで場所を動かせます');
+    var on=false;
+    function at(e){ var b=cv.getBoundingClientRect(); pickAt((e.clientX-b.left)/b.width,(e.clientY-b.top)/b.height); }
+    cv.addEventListener('pointerdown',function(e){ on=true; try{ cv.setPointerCapture(e.pointerId); }catch(x){} at(e); });
+    cv.addEventListener('pointermove',function(e){ if(on) at(e); });
+    ['pointerup','pointercancel'].forEach(function(n){ cv.addEventListener(n,function(){ on=false; }); });
+    cv.addEventListener('keydown',function(e){
+      var d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key]; if(!d) return;
+      e.preventDefault(); pickAt(item.at[0]+d[0]*0.02,item.at[1]+d[1]*0.02);
+    });
+    item={cv:cv,at:[0.5,0.5],hex:null};
+    itemStage.win.appendChild(cv);
+    view='item'; syncView(); pickAt(0.5,0.5);
+  }
+  function closeItem(){
+    if(item){ item.cv.remove(); item=null; }
+    view='result'; syncView();
+  }
+  /* 押した点のまわりの、まんなかの値を使う。織り目や小さなつやに引かれにくい */
+  function pickAt(x,y){
+    x=clamp(x,0,1); y=clamp(y,0,1); item.at=[x,y];
+    var cv=item.cv, n=Math.max(2,Math.round(Math.min(cv.width,cv.height)*0.012));
+    var x0=clamp(Math.round(x*cv.width)-n,0,cv.width-1), y0=clamp(Math.round(y*cv.height)-n,0,cv.height-1);
+    var w=Math.min(n*2+1,cv.width-x0), h=Math.min(n*2+1,cv.height-y0);
+    var d=cv.getContext('2d').getImageData(x0,y0,w,h).data, ch=[[],[],[]];
+    for(var i=0;i<d.length;i+=4) if(d[i+3]>200) for(var c=0;c<3;c++) ch[c].push(d[i+c]);
+    if(ch[0].length) item.hex='#'+ch.map(function(v){ return Math.round(median(v)).toString(16).padStart(2,'0'); }).join('').toUpperCase();
+    $('itemUseBtn').disabled=!item.hex;
+    $('itemHex').textContent=item.hex||'';
+    itemStage.setCloths([item.hex||'plain']);
+    paintOn($('itemPanel'),item.hex||'plain');
+    layoutItem();
+  }
+  function layoutItem(){
+    if(!item) return;
+    var top=$('itemPanel').offsetTop;
+    itemStage.layout({contentTop:top,faceRatio:0.3});
+    var W=itemStageEl.clientWidth, H=top-58*itemStage.s-12, cv=item.cv;
+    var k=Math.min(W/cv.width,H/cv.height), w=cv.width*k, h=cv.height*k, l=(W-w)/2, t=(H-h)/2;
+    cv.style.width=w+'px'; cv.style.height=h+'px'; cv.style.left=l+'px'; cv.style.top=t+'px';
+    itemRing.style.left=(l+item.at[0]*w)+'px'; itemRing.style.top=(t+item.at[1]*h)+'px';
+  }
+  $('itemUseBtn').addEventListener('click',function(){
+    if(!item||!item.hex) return;
+    mine.push({hex:item.hex,name:'手持ちの色'+(++mineCount)});
+    if(mine.length>MAX_MINE) mine.shift();
+    closeItem(); showSet('mine',mine.length-1);
+  });
+  $('itemCancelBtn').addEventListener('click',closeItem);
+  $('itemCameraBtn').addEventListener('click',function(){ closeDialog(itemDialog); startCamera('item'); });
+  $('itemAlbumBtn').addEventListener('click',function(){
+    var input=document.createElement('input');
+    input.type='file'; input.accept='image/*'; input.style.display='none';
+    document.body.appendChild(input);
+    input.addEventListener('change',function(){ var f=input.files&&input.files[0]; input.remove(); if(f) loadItemFile(f); });
+    closeDialog(itemDialog); input.click();
+  });
+  $('itemCloseBtn').addEventListener('click',function(){ closeDialog(itemDialog); });
+  itemDialog.addEventListener('click',function(e){ if(e.target===itemDialog) closeDialog(itemDialog); });
+
   /* ---------- 2色を並べる ---------- */
   function compareSets(){
     var list=[['best','似合う色'],['avoid','苦手な色'],['metal','金と銀']];
     if(lastRes.close) list.splice(1,0,['runner',TYPES[lastRes.second].title+'の色']);
+    if(mine.length) list.unshift(['mine','手持ちの色']);
     return list.map(function(d){
-      return {key:d[0],label:d[1],items:drapeSet(d[0]).map(function(it){ it.set=d[0]; it.label=d[0]==='metal'?'':d[1]; return it; })};
+      return {key:d[0],label:d[1],items:drapeSet(d[0]).map(function(it){ it.set=d[0]; it.label=d[0]==='metal'||d[0]==='mine'?'':d[1]; return it; })};
     });
   }
   function startCompare(){
@@ -2130,7 +2271,7 @@
     if($('forgetBtn').textContent==='この結果を消す'){ armForget(true); return; }
     armForget(false);
     try{ localStorage.removeItem(SAVE_KEY); }catch(e){ toast('消せませんでした'); return; }
-    hasResult=false; prevSummary=null; compare=null;
+    hasResult=false; prevSummary=null; compare=null; mine=[];
     leaveResultView();
     toast('結果を消しました');
   });
