@@ -350,7 +350,7 @@
       <div>
         <h1 class="typeName" id="resultTitle" tabindex="-1">—</h1>
         <p id="resultDesc"></p>
-        <p id="resultNote" hidden>壁や照明の色と見分けにくい写真でした。昼間の窓のそばで、白い壁の前で撮り直してください。</p>
+        <p id="resultNote" hidden>壁や照明の色と見分けにくい写真でした。昼間の窓のそばで、白い壁の前に立ち、髪まで入れて撮り直してください。</p>
       </div>
       <div class="swatches" id="palette" role="group" aria-label="顔にあてる色"></div>
       <div class="nowColor">
@@ -1462,7 +1462,7 @@
     }catch(e){ return Promise.resolve(null); }
   }
 
-  /* 肌に近い色の壁を探す。写真の上端と左右の上側から、色がなめらかに続く範囲を壁とみなす。
+  /* 壁を探す。写真の上端と左右の上側から、色がなめらかに続く範囲を壁とみなす。
      mask は CELL 四方ごとの印。leaked は、除くと肌がほとんど残らず、壁と顔を分けられなかったとき */
   var CELL=4;
   function findWall(data,W,H,wb){
@@ -1481,24 +1481,24 @@
       }
     }
     function dE(p,q){ var u=labs[p],v=labs[q]; return Math.sqrt(Math.pow(u[0]-v[0],2)+Math.pow(u[1]-v[1],2)+Math.pow(u[2]-v[2],2)); }
-    function start(c){ if(skin[c]&&!mask[c]){ mask[c]=1; seed[c]=c; queue.push(c); } }
+    function start(c){ if(!mask[c]){ mask[c]=1; seed[c]=c; queue.push(c); } }
     for(var x=0;x<gw;x++) start(x);
     for(var y=0;y<gh*0.55;y++){ start(y*gw); start(y*gw+gw-1); }
     for(var q=0;q<queue.length;q++){
       var at=queue[q], ax=at%gw;
       [ax>0?at-1:-1, ax<gw-1?at+1:-1, at-gw, at+gw].forEach(function(to){
-        if(to<0||to>=n||mask[to]||!skin[to]) return;
+        if(to<0||to>=n||mask[to]) return;
         // 隣との差が小さく、出発点の色からも離れすぎない所だけへ広げる
         if(dE(at,to)>3.5||dE(seed[at],to)>14) return;
         mask[to]=1; seed[to]=seed[at]; queue.push(to);
       });
     }
-    var left=0,top=0;
-    for(var k=0;k<n;k++) if(skin[k]&&!mask[k]) left++;
+    var left=0,top=0,like=0; // like：壁のうち、肌に似た色の所
+    for(var k=0;k<n;k++) if(skin[k]){ if(mask[k]) like++; else left++; }
     for(var t=0;t<gw;t++) top+=mask[t];
     var behind=top>gw*0.5; // 上端の半分以上が続いていれば壁。そうでなければ、大きく写った顔のことが多い
-    return {mask:mask,share:queue.length/Math.max(1,n),behind:behind,gw:gw,gh:gh,
-      leaked:left<n*0.02||(!behind&&left<queue.length*0.25)};
+    return {mask:mask,share:like/Math.max(1,n),behind:behind,gw:gw,gh:gh,
+      leaked:left<n*0.02||(!behind&&left<like*0.25)};
   }
   function isWall(wall,x,y){
     if(!wall||wall.leaked) return false;
@@ -1691,7 +1691,7 @@
 
     // region sampling with WB correction, median + trimmed mean in Lab
     var regions=[];
-    var totalSamples=0;
+    var totalSamples=0, onWall=0, onFace=0;
     var regionSet=REGIONS;
     if(lmW && lmW.leftEye && lmW.rightEye && lmW.leftCheek && lmW.rightCheek && lmW.noseBase && lmW.mouthBottom){
       var PX=function(pt){ return (pt[0]-box.x)/box.w; };
@@ -1715,11 +1715,12 @@
           var r=data[idx],g=data[idx+1],b=data[idx+2],a=data[idx+3];
           if(a<200) continue;
           if(maskData && maskProb(x,y)<0.35) continue; // outside the person
-          if(isWall(wall,x,y)) continue;
           var lum=0.299*r+0.587*g+0.114*b;
           if(lum<35||lum>246) continue; // deep shadow / blown highlight
           var cr=clamp(r*wb.r,0,255), cg=clamp(g*wb.g,0,255), cb=clamp(b*wb.b,0,255);
           if(!isSkinPx(r,g,b) && !isSkinPx(cr,cg,cb)) continue;
+          if(isWall(wall,x,y)){ onWall++; continue; }
+          onFace++;
           labs.push(rgbToLab(cr,cg,cb));
           rgbs.push([cr,cg,cb]);
         }
@@ -1746,7 +1747,7 @@
         r:sR/kept,g:sG/kept,bl:sB/kept,count:kept,stdB:Math.sqrt(varB/kept),w:rg.w*Math.min(1,kept/600)});
       totalSamples+=kept;
     });
-    if(regions.length===0||totalSamples<120){
+    if(regions.length===0||totalSamples<120||onWall>onFace){
       // 顔が画面いっぱいだと、顔ごと壁とみなすことがある。壁を除かずに測り直す
       return (wall && !wall.leaked)?analyzePhoto(photo,faceBoxNatural,nativeInfo,true):null;
     }
@@ -1839,11 +1840,11 @@
 
     var blur=blurScore(ctx,W,H,box);
     var metrics=computeMetrics(comb.L,comb.a,comb.b,contrast);
-    // 壁のせいで結果を信じきれないか。顔と壁を分けられないとき、または
+    // 結果を信じきれないか。顔と壁を分けられないとき、測った色が肌の色でないとき、
     // 壁の色なのか照明の色なのか決められず、補正の有無でタイプが変わるとき
-    var unsure=false;
+    var unsure=!isSkinPx(comb.r,comb.g,comb.bl);
     if(wall && wall.leaked && wall.behind && !faceBoxNatural) unsure=true;
-    else if(wall && wall.share>0.12){
+    else if(!unsure && (wb.cast>0.03||(wall && wall.share>0.12))){
       var raw=rgbToLab(comb.r/wb.r,comb.g/wb.g,comb.bl/wb.b);
       unsure=computeMetrics(raw[0],raw[1],raw[2],contrast).typeKey!==metrics.typeKey;
     }
@@ -1877,7 +1878,7 @@
     items.push({ok:q.blur>=40, text:q.blur>=40?'輪郭がシャープで、ぶれの影響は小さいです':'少しぶれ／ピンボケ気味です。静止して撮った写真がおすすめです'});
     items.push({ok:true, text:q.cast>0.05?('照明の色かぶりを約'+Math.round(q.cast*100)+'%補正しました'):'照明の色かぶりはほとんどありませんでした'});
     if(q.dropped) items.push({ok:false,text:'「'+q.dropped+'」の色が他部位と大きく違ったため、影やメイクの影響とみて除外しました'});
-    if(q.unsure) items.push({ok:false,text:'壁の色と、肌や照明の色を見分けられませんでした。白い壁の前で撮ると安定します'});
+    if(q.unsure) items.push({ok:false,text:'壁の色と、肌や照明の色を見分けられませんでした。白い壁の前で、髪まで入れて撮ると安定します'});
     items.push({ok:true,text:'顔の位置：'+q.faceSource});
     return items;
   }
