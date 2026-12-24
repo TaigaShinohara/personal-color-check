@@ -72,6 +72,7 @@
   .stage .oval{fill:none;stroke:var(--ink);stroke-width:2;stroke-dasharray:7 7}
   .stage .oval.empty{fill:var(--field)}
   .stage .oval.live{stroke:#fff}
+  .stage .oval.skin{stroke:none}
   .stage .layer{transition:transform var(--move)}
   .stage .layer .body{transition:fill .28s ease}
   .stage .mark{fill:none;opacity:0;transition:opacity .25s ease}
@@ -276,6 +277,7 @@
       </div>
       <button type="button" class="btn main" id="cameraBtn">カメラで撮る</button>
       <button type="button" class="btn" id="pickBtn">アルバムから選ぶ</button>
+      <button type="button" class="btn" id="openSavedBtn" hidden></button>
     </div>
     <div class="stack" id="readyState" hidden>
       <div class="thumbs" id="thumbs" role="group" aria-label="選んだ写真" hidden></div>
@@ -380,6 +382,7 @@
       <div class="head">
         <div class="row"><b>判定の安定度</b><strong id="confLabel">—</strong></div>
         <p class="sub">結果は目安です。安定度は、当たる確率ではありません。</p>
+        <p class="sub" id="savedNote" hidden></p>
         <p class="sub" id="compareNote" hidden></p>
       </div>
       <div class="stack" id="runnerUp" hidden>
@@ -401,6 +404,7 @@
         </div></details>
         <details><summary>写真の状態</summary><div><ul class="stack" id="qualityList"></ul></div></details>
       </div>
+      <button type="button" class="link" id="forgetBtn">この結果を消す</button>
     </div>
 
     <div class="tabs" id="tabs" role="tablist" aria-label="結果の切り替え">
@@ -450,7 +454,7 @@
     </ol>
 
     <h2>写真の扱い</h2>
-    <p>写真は端末の中だけで使い、外には送りません。保存や共有の画像も端末の中で作ります。</p>
+    <p>写真は端末の中だけで使い、外には送りません。保存や共有の画像も端末の中で作ります。タイプと測った値は端末に残り、結果の「理由」の下から消せます。</p>
 
     <h2>注意</h2>
     <p>結果は目安です。照明や写真で変わります。プロの対面診断の代わりにはなりません。</p>
@@ -660,6 +664,7 @@
     if(o.oval){
       var ry=fw*0.7;
       this.oval.setAttribute('class','oval '+o.oval);
+      this.oval.style.fill=o.oval==='skin'?o.skin:'';
       this.oval.setAttribute('cx',cx); this.oval.setAttribute('cy',chinY-ry);
       this.oval.setAttribute('rx',fw*0.53); this.oval.setAttribute('ry',ry);
     }
@@ -727,7 +732,7 @@
   var drape={set:'best',i:1,fill:'plain'}, anaCloths=[];
   var compare=null; // 2色を並べている間だけ {sides:[色,色], at:色を変える側}
   function bumpPhotoVersion(){ photoVersion++; }
-  function isStale(){ return hasResult && photoVersion!==resultPhotoVersion; }
+  function isStale(){ return hasResult && photos.length>0 && photoVersion!==resultPhotoVersion; }
 
   /* ---------- 画面の切り替え：どの面を出し、写真と布をどこに置くか ---------- */
   var TABS=[['color','tabBtnColor','tabColor'],['use','tabBtnUse','tabUse'],['reason','tabBtnReason','tabReason']];
@@ -745,13 +750,14 @@
     if(p && view!=='camera'){
       o.img={w:p.img.naturalWidth,h:p.img.naturalHeight};
       o.face=p.face||guessFace(p.img);
-    }else o.oval=(view==='camera')?'live':'empty';
+    }else o.oval=(view==='camera')?'live':(view==='result'?'skin':'empty');
+    o.skin=lastRes&&lastRes.hex; // 写真がないときは、測った肌の色を顔の代わりに置く
     if(view==='analyzing') o.reserve=ANA_COLORS.length;
     o.video=(view==='camera')?camVideo:null;
     if(comparing()) o.faceRatio=0.52;
     stage.layout(o);
     if(comparing()) stage2.layout(o);
-    if(o.oval==='empty') $('ovalText').style.top=stage.faceMid+'px';
+    if(o.oval==='empty'||o.oval==='skin') $('ovalText').style.top=stage.faceMid+'px';
   }
   function syncView(){
     var p=photos[activeIdx]||photos[0]||null, inResult=view==='result';
@@ -768,7 +774,6 @@
     else if(switched) look('');
     $('comparePanel').hidden=!cmp; stage2El.hidden=!cmp;
     $('tabBtnColor').setAttribute('aria-controls',cmp?'comparePanel':'tabColor');
-    $('backBtn').setAttribute('aria-label',cmp?'1色に戻る':'写真に戻る');
     app.classList.toggle('compare',cmp);
     // 舞台の幅が変わる瞬間は、写真と布を動かさずに置き直す
     if(switched) [stageEl,stage2El].forEach(function(e){ e.classList.add('noanim'); });
@@ -777,7 +782,13 @@
     sourceMenu.hidden=!menuOpen;
     $('backBtn').hidden=!inResult; $('openShareBtn').hidden=!inResult; $('helpBtn').hidden=(view==='camera'||view==='analyzing'||inResult);
     $('drapeThumbs').hidden=!(inResult&&tab==='color'&&photos.length>1);
-    $('ovalText').hidden=!(view==='photo'&&!p);
+    var bySkin=inResult&&!p;
+    $('ovalText').hidden=!(!p&&(view==='photo'||(bySkin&&!cmp)));
+    $('ovalText').innerHTML=bySkin?'測った<br>肌の色':'ここに<br>顔を合わせる';
+    $('ovalText').style.color=bySkin?inkFor(lastRes.hex):'';
+    $('savedNote').hidden=!bySkin;
+    document.querySelector('.look').hidden=bySkin; // 顔がないと見くらべる場所がない
+    $('backBtn').setAttribute('aria-label',cmp?'1色に戻る':(p?'写真に戻る':'最初の画面に戻る'));
     camVideo.hidden=view!=='camera';
     var shotUrl=p?((inResult&&p.lightOn&&p.fixedUrl)||p.url):null; // 補正した写真は結果でだけ使う
     $('lightBtn').hidden=!(inResult&&tab==='color'&&p&&p.fixedUrl);
@@ -801,6 +812,8 @@
   function syncStaleUI(){
     staleBanner.hidden=!isStale();
     viewResultBtn.hidden=!(hasResult&&photos.length>0);
+    $('openSavedBtn').hidden=!hasResult;
+    if(hasResult) $('openSavedBtn').textContent='前回の結果（'+TYPES[lastRes.typeKey].title+'）を見る';
   }
   function setTab(name,focus){
     tab=name;
@@ -849,7 +862,8 @@
   });
 
   function showResultView(push){
-    if(!hasResult||!photos.length) return;
+    if(!hasResult) return;
+    if(lastRes.restored){ lastRes.restored=false; scheduleAiExplain(lastRes); scheduleAiAdvice(lastRes); }
     view='result'; menuOpen=false; hideError();
     syncStaleUI();
     setTab('color');
@@ -1176,7 +1190,6 @@
     return b;
   }
   function syncPhotoUI(){
-    if(!photos.length){ hasResult=false; }
     if(activeIdx>=photos.length) activeIdx=Math.max(0,photos.length-1);
     analyzeBtn.disabled=isAnalyzing||!photos.length;
     analyzeBtn.textContent=photos.length>1?(photos.length+'枚の平均で判定する'):'この写真で判定する';
@@ -2069,6 +2082,61 @@
 
   /* ---------- render ---------- */
   function render(res){
+    res.at=Date.now();
+    fillResult(res);
+    saveResult(res);
+    syncPhotoUI();
+    showResultView(true);
+    scheduleAiExplain(res);
+    scheduleAiAdvice(res);
+  }
+  /* ---------- 結果を端末に残す。写真は残さない ---------- */
+  var SAVE_KEY='pcc_last_result_v1';
+  var SAVE_NUMS=['at','conf','warm','margin','L','a','b','r','g','bl'], SAVE_OPT=['spreadB','spreadL','cast','multiCount','regions'];
+  function saveResult(res){
+    var o={typeKey:res.typeKey,probs:res.probs,unsure:!!res.unsure,droppedNote:res.droppedNote||'',quality:res.quality};
+    SAVE_NUMS.concat(SAVE_OPT).forEach(function(k){ o[k]=res[k]; });
+    ['hairLab','eyeLab'].forEach(function(k){ var v=res[k]; o[k]=v?{L:v.L,a:v.a,b:v.b}:null; });
+    try{ localStorage.setItem(SAVE_KEY,JSON.stringify(o)); }catch(e){} // 残せない端末でも、開いている間は使える
+  }
+  function loadResult(){
+    function num(v){ return typeof v==='number'&&isFinite(v); }
+    function own(k){ return Object.prototype.hasOwnProperty.call(TYPES,k); }
+    try{
+      var o=JSON.parse(localStorage.getItem(SAVE_KEY));
+      if(!o||!own(o.typeKey)||!o.probs) return null;
+      if(!SAVE_NUMS.every(function(k){ return num(o[k]); })) return null;
+      if(!Object.keys(TYPES).every(function(k){ return num(o.probs[k]); })||!Object.keys(o.probs).every(own)) return null;
+      SAVE_OPT.forEach(function(k){ if(!num(o[k])) o[k]=0; });
+      ['hairLab','eyeLab'].forEach(function(k){ var v=o[k]; if(!v||!num(v.L)||!num(v.a)||!num(v.b)) o[k]=null; });
+      function plain(x){ return String(x||'').replace(/[<>&]/g,''); }
+      o.droppedNote=plain(o.droppedNote);
+      o.quality=(Array.isArray(o.quality)?o.quality:[]).map(function(q){ return {ok:!!(q&&q.ok),text:plain(q&&q.text)}; });
+      return o;
+    }catch(e){ return null; }
+  }
+  function restoreResult(){
+    var o=loadResult(); if(!o) return;
+    try{ fillResult(o); o.restored=true; resultPhotoVersion=-1; }
+    catch(e){ hasResult=false; lastRes=null; prevSummary=null; }
+  }
+  var forgetTimer=null;
+  function armForget(on){
+    clearTimeout(forgetTimer);
+    $('forgetBtn').textContent=on?'もう一度押すと消えます':'この結果を消す';
+    if(on) forgetTimer=setTimeout(function(){ armForget(false); },4000);
+  }
+  $('forgetBtn').addEventListener('click',function(){
+    if($('forgetBtn').textContent==='この結果を消す'){ armForget(true); return; }
+    armForget(false);
+    try{ localStorage.removeItem(SAVE_KEY); }catch(e){ toast('消せませんでした'); return; }
+    hasResult=false; prevSummary=null; compare=null;
+    leaveResultView();
+    toast('結果を消しました');
+  });
+  $('openSavedBtn').addEventListener('click',function(){ showResultView(true); });
+
+  function fillResult(res){
     var t=TYPES[res.typeKey];
     var order=Object.keys(res.probs).sort(function(x,y){ return res.probs[y]-res.probs[x]; });
     var middle=isMiddle(res), close=isCloseCall(res)||res.conf<60;
@@ -2077,6 +2145,8 @@
     res.second=order.filter(function(k){ return k!==res.typeKey && (!middle||isWarmKey(k)!==isWarmKey(res.typeKey)); })[0];
     var second=TYPES[res.second];
     res.desc=close?('の可能性が高めです。'+(middle?second.title+'の色も似合うかもしれません。':'次に近いのは'+second.title+'です。')):t.desc;
+    var hex='#'+[res.r,res.g,res.bl].map(function(v){return clamp(Math.round(v),0,255).toString(16).padStart(2,'0')}).join('').toUpperCase();
+    res.hex=hex;
     res.close=close; compare=null;
     lastRes=res; hasResult=true; resultPhotoVersion=photoVersion;
 
@@ -2084,6 +2154,8 @@
     $('resultTitle').textContent=t.title;
     $('resultDesc').textContent=res.desc;
     $('resultNote').hidden=!res.unsure;
+    var day=new Date(res.at), sameYear=day.getFullYear()===new Date().getFullYear();
+    $('savedNote').textContent=(sameYear?'':day.getFullYear()+'年')+(day.getMonth()+1)+'月'+day.getDate()+'日の結果です。';
     showSet('best');
 
     // 使い方
@@ -2120,8 +2192,6 @@
     }).join('');
 
     // くわしい測定
-    var hex='#'+[res.r,res.g,res.bl].map(function(v){return clamp(Math.round(v),0,255).toString(16).padStart(2,'0')}).join('').toUpperCase();
-    res.hex=hex;
     $('skinChip').style.background=hex;
     $('skinHex').textContent=hex;
     $('skinNote').textContent=(res.multiCount>1)?res.multiCount+'枚の写真から測った、平均の肌の色':'顔の'+res.regions+'か所から測った、平均の肌の色';
@@ -2148,11 +2218,6 @@
     if(res.droppedNote) qItems.push({ok:false,text:res.droppedNote});
     $('qualityList').innerHTML=qItems.map(function(q){ return '<li>'+(q.ok?'':'<b>注意：</b>')+q.text+'</li>'; }).join('');
     each(document.querySelectorAll('#tabReason details'),function(d){ d.open=false; });
-
-    syncPhotoUI();
-    showResultView(true);
-    scheduleAiExplain(res);
-    scheduleAiAdvice(res);
   }
   $('runnerBtn').addEventListener('click',function(){
     compare=null;
@@ -2345,7 +2410,7 @@
       c.fillStyle='#4B4E51'; font(500,25); c.fillText(p[0],x,y+162,222);
     });
     c.fillStyle='#4B4E51'; font(500,26);
-    c.fillText(new Date().toLocaleDateString('ja-JP')+' 判定　安定度 '+lastRes.conf+' / 100　結果は目安です',72,1302,936);
+    c.fillText(new Date(lastRes.at).toLocaleDateString('ja-JP')+' 判定　安定度 '+lastRes.conf+' / 100　結果は目安です',72,1302,936);
     return cv;
   }
   var shareDialog=$('shareDialog');
@@ -2411,6 +2476,7 @@
 
   /* 最初の表示は動かさずに置く */
   stageEl.classList.add('noanim');
+  restoreResult();
   syncPhotoUI();
   requestAnimationFrame(function(){ requestAnimationFrame(function(){ stageEl.classList.remove('noanim'); }); });
   if(document.fonts&&document.fonts.ready) document.fonts.ready.then(function(){ relayout(); });
