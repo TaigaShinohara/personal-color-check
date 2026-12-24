@@ -1548,7 +1548,11 @@
     else return {r:1,g:1,b:1,cast:0};
     mR=Math.max(1,mR); mG=Math.max(1,mG); mB=Math.max(1,mB);
     var gray=(mR+mG+mB)/3;
-    var gains={ r:clamp(gray/mR,1-clampAmt,1+clampAmt), g:clamp(gray/mG,1-clampAmt,1+clampAmt), b:clamp(gray/mB,1-clampAmt,1+clampAmt) };
+    var gains={r:gray/mR,g:gray/mG,b:gray/mB};
+    // 上限を超えるときは、3色を同じ割合で弱める。別々に抑えると釣り合いが崩れて緑がかる
+    var most=Math.max(Math.abs(Math.log(gains.r)),Math.abs(Math.log(gains.g)),Math.abs(Math.log(gains.b)));
+    var soften=Math.min(1,Math.log(1+clampAmt)/Math.max(most,1e-9));
+    ['r','g','b'].forEach(function(k){ gains[k]=Math.pow(gains[k],soften); });
     gains.cast=Math.max(Math.abs(gains.r-1),Math.abs(gains.g-1),Math.abs(gains.b-1));
     return gains;
   }
