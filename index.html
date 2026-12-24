@@ -173,7 +173,7 @@
   .choose{background:var(--cloth);padding:12px 24px 4px;display:flex;flex-wrap:wrap;gap:4px 24px}
   #chooseSets>div{flex:1 1 100%}
   #chooseSets>.few{flex:0 1 auto}
-  .choose .few .swatches button{flex:0 0 44px}
+  .choose .few .swatches button{flex:none;width:44px}
   .choose .link{flex:1 1 100%}
   .look{flex:1 1 100%;margin-bottom:8px}
   .look>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:4px}
@@ -673,9 +673,11 @@
         var need=Math.max(W/o.img.w, chinY0/Math.max(1,o.face.chin));
         k=Math.min(Math.max(k,need),k*1.35);
         fw=k*o.face.w;
-        // 写真の端が見えないところまで、中心を左右に寄せる
-        cx=Math.min(Math.max(cx, W-(o.img.w-o.face.cx)*k), o.face.cx*k);
-        cx=Math.min(Math.max(cx,W*0.36),W*0.64);
+        // 写真の端が見えないところまで、中心を左右に寄せる。幅が足りない写真は寄せても隠れないので、中央のまま
+        if(o.img.w*k>=W-1){
+          cx=Math.min(Math.max(cx, W-(o.img.w-o.face.cx)*k), o.face.cx*k);
+          cx=Math.min(Math.max(cx,W*0.36),W*0.64);
+        }
       }
     }
     var s=fw/120;
@@ -1031,9 +1033,14 @@
     img.src=url;
   }
 
-  function stopCamera(){
+  var camSeq=0; // カメラを頼むたびに進める。映像が届く前にやめたら、届いても使わない
+  function releaseCamera(){
+    camSeq++;
     if(camStream){ camStream.getTracks().forEach(function(t){ try{ t.stop(); }catch(e){} }); camStream=null; }
     camVideo.srcObject=null;
+  }
+  function stopCamera(){
+    releaseCamera();
     if(view==='camera'){ view=camFor==='item'?'result':'photo'; syncView(); }
   }
 
@@ -1065,8 +1072,11 @@
       input.click();
       return;
     }
-    stopCamera();
+    releaseCamera(); // 前後を切り替える間も、カメラの画面のまま待つ
+    var seq=camSeq, from=view, count=photos.length;
+    function gone(){ return seq!==camSeq||view!==from||photos.length!==count; }
     function onStream(stream){
+      if(gone()){ stream.getTracks().forEach(function(t){ t.stop(); }); return; }
       camStream=stream;
       camVideo.srcObject=stream;
       camVideo.classList.toggle('mirror', camFacing==='user');
@@ -1076,10 +1086,13 @@
     navigator.mediaDevices.getUserMedia({video:{facingMode:camFacing,width:{ideal:1280},height:{ideal:960}},audio:false})
       .then(onStream)
       .catch(function(){
+        if(gone()) return;
         // Retry with generic video constraint in case facingMode is unsupported on desktop webcam
         navigator.mediaDevices.getUserMedia({video:true,audio:false})
           .then(onStream)
           .catch(function(){
+            if(gone()) return;
+            stopCamera();
             var msg='カメラを使えませんでした。カメラの許可を確認するか、アルバムから選んでください。';
             if(camFor==='item') toast(msg); else showError(msg);
           });
@@ -1123,8 +1136,9 @@
   $('shootBtn').addEventListener('click',function(){ capturePhoto(); });
   $('closeCamBtn').addEventListener('click',function(){ stopCamera(); });
   $('switchCamBtn').addEventListener('click',function(){
+    if(!camStream) return; // 切り替えている途中
     camFacing=(camFacing==='user')?'environment':'user';
-    if(camStream) startCamera();
+    startCamera();
   });
 
   /* use: [部位, 使い方, 見本の色]。見本の色は文章から選んだ目安 */
