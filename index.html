@@ -79,6 +79,11 @@
   .stage.movable{touch-action:none;cursor:grab}
   .stage.movable.drag{cursor:grabbing}
   .stage.over::after{content:"";position:absolute;inset:8px;border:3px dashed var(--ink);border-radius:var(--r)}
+  /* 2色を並べる：同じ写真の舞台を左右に置く */
+  .app.compare #stage{right:50%}
+  .app.compare .tabs{background:var(--cloth)}
+  #stage2{left:50%;animation:sideIn .42s cubic-bezier(.22,.8,.3,1)}
+  @keyframes sideIn{from{transform:translateX(100%)}}
   .ovalText{position:absolute;left:50%;transform:translate(-50%,-50%);text-align:center;font-weight:700;line-height:1.5;pointer-events:none;width:8em}
 
   /* ---------- 上のボタン ---------- */
@@ -138,6 +143,18 @@
   .nowColor strong{display:block;font-size:19px;font-weight:700;line-height:1.4}
   .nowColor .hex{border:0;background:none;min-height:44px;padding:0;font-variant-numeric:tabular-nums}
   .nowColor .hex svg{width:20px;height:20px}
+  #result #comparePanel{padding:0;gap:0}
+  .sides{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .sides button{border:0;border-bottom:5px solid transparent;background:none;padding:8px 8px 7px;min-height:72px;text-align:center;line-height:1.4}
+  .sides button[aria-pressed="true"]{border-bottom-color:currentColor}
+  .sides button:focus-visible{outline-offset:-5px}
+  .sides strong{display:block;font-size:18px;font-weight:700;word-break:auto-phrase}
+  .sides span{font-size:var(--fs-small)}
+  .choose{background:var(--cloth);padding:12px 24px 4px;display:flex;flex-wrap:wrap;gap:4px 24px}
+  #chooseSets>div{flex:1 1 100%}
+  #chooseSets>.few{flex:0 1 auto}
+  .choose .few .swatches button{flex:0 0 44px}
+  .choose .link{margin:0 auto}
   .useList{display:flex;flex-direction:column;gap:12px}
   .useList li{display:flex;align-items:center;gap:16px;min-height:56px}
   .useList .cut{display:flex;flex:0 0 96px;height:44px;border-radius:0 0 12px 12px;overflow:hidden;border:1px solid var(--line);border-top:0}
@@ -223,6 +240,7 @@
 <body>
 <div class="app" id="app">
   <div class="stage" id="stage"></div>
+  <div class="stage" id="stage2" hidden></div>
   <p class="ovalText" id="ovalText">ここに<br>顔を合わせる</p>
 
   <div class="bar">
@@ -304,6 +322,18 @@
       <div class="pair">
         <button type="button" class="btn slim" data-set="avoid">苦手な色をあてる</button>
         <button type="button" class="btn slim" data-set="metal">金と銀をあてる</button>
+      </div>
+      <button type="button" class="btn main" id="compareBtn">2色を並べて比べる</button>
+    </div>
+
+    <div class="panel" id="comparePanel" role="tabpanel" aria-labelledby="tabBtnColor" hidden>
+      <div class="sides" role="group" aria-label="色を変える側">
+        <button type="button" id="side0"><strong></strong><span></span></button>
+        <button type="button" id="side1"><strong></strong><span></span></button>
+      </div>
+      <div class="choose">
+        <div id="chooseSets" style="display:contents"></div>
+        <button type="button" class="link" id="compareEndBtn">1色に戻す</button>
       </div>
     </div>
 
@@ -555,7 +585,7 @@
     var n=Math.max(o.reserve||0,this.layers.length,1), lift=CLOTH_GAP*(n-1);
     var TOP=o.headroom||52;
     // あごの高さ = contentTop - lift - 4 - 27*s、頭のてっぺん = あご - 1.4*顔幅
-    var fw=Math.min(W*0.5, 230, (o.contentTop-lift-4-TOP)/1.63);
+    var fw=Math.min(W*(o.faceRatio||0.5), 230, (o.contentTop-lift-4-TOP)/1.63);
     fw=Math.max(56,fw);
     var cx=W/2, k=1;
     if(o.img){
@@ -617,6 +647,7 @@
   window._pccStage={Stage:Stage,paintOn:paintOn};
 
   var app=$('app'), stageEl=$('stage'), stage=new Stage(stageEl);
+  var stage2El=$('stage2'), stage2=new Stage(stage2El); // 2色を並べるときの右側
   var camVideo=document.createElement('video');
   camVideo.id='camVideo'; camVideo.autoplay=true; camVideo.muted=true; camVideo.hidden=true;
   camVideo.setAttribute('playsinline',''); camVideo.setAttribute('aria-label','カメラの映像');
@@ -652,12 +683,15 @@
   var view='photo', tab='color', menuOpen=false; // view: photo / camera / analyzing / result
   var pushedResultEntry=false, pendingFocusAnalyze=false;
   var drape={set:'best',i:1,fill:'plain'}, anaCloths=[];
+  var compare=null; // 2色を並べている間だけ {sides:[色,色], at:色を変える側}
   function bumpPhotoVersion(){ photoVersion++; }
   function isStale(){ return hasResult && photoVersion!==resultPhotoVersion; }
 
   /* ---------- 画面の切り替え：どの面を出し、写真と布をどこに置くか ---------- */
   var TABS=[['color','tabBtnColor','tabColor'],['use','tabBtnUse','tabUse'],['reason','tabBtnReason','tabReason']];
+  function comparing(){ return !!compare&&view==='result'&&tab==='color'; }
   function currentPanel(){
+    if(comparing()) return $('comparePanel');
     if(view==='camera') return cameraPanel;
     if(view==='analyzing') return anaPanel;
     if(view==='result') return $(TABS.filter(function(t){ return t[0]===tab; })[0][2]);
@@ -672,7 +706,9 @@
     }else o.oval=(view==='camera')?'live':'empty';
     if(view==='analyzing') o.reserve=ANA_COLORS.length;
     o.video=(view==='camera')?camVideo:null;
+    if(comparing()) o.faceRatio=0.52;
     stage.layout(o);
+    if(comparing()) stage2.layout(o);
     if(o.oval==='empty') $('ovalText').style.top=stage.faceMid+'px';
   }
   function syncView(){
@@ -685,6 +721,14 @@
       $(t[1]).setAttribute('aria-selected',on?'true':'false');
       $(t[1]).tabIndex=on?0:-1;
     });
+    var cmp=comparing(), switched=app.classList.contains('compare')!==cmp;
+    if(cmp) $('tabColor').hidden=true;
+    $('comparePanel').hidden=!cmp; stage2El.hidden=!cmp;
+    $('tabBtnColor').setAttribute('aria-controls',cmp?'comparePanel':'tabColor');
+    $('backBtn').setAttribute('aria-label',cmp?'1色に戻る':'写真に戻る');
+    app.classList.toggle('compare',cmp);
+    // 舞台の幅が変わる瞬間は、写真と布を動かさずに置き直す
+    if(switched) [stageEl,stage2El].forEach(function(e){ e.classList.add('noanim'); });
     emptyState.hidden=menuOpen||photos.length>0;
     readyState.hidden=menuOpen||photos.length===0;
     sourceMenu.hidden=!menuOpen;
@@ -694,14 +738,19 @@
     camVideo.hidden=view!=='camera';
     stage.setShot(p&&view!=='camera'?p.url:null);
     var movable=inResult&&tab==='color'&&!!p;
-    stageEl.classList.toggle('movable',movable);
+    stageEl.classList.toggle('movable',movable); stage2El.classList.toggle('movable',movable);
     if(movable){ stageEl.tabIndex=0; stageEl.setAttribute('role','group'); stageEl.setAttribute('aria-label','色をあてている写真。矢印キーで位置を動かせます'); }
     else{ stageEl.removeAttribute('tabindex'); stageEl.removeAttribute('role'); stageEl.removeAttribute('aria-label'); }
-    var cloth=(inResult&&tab==='color')?drape.fill:'plain';
-    stage.setCloths(view==='analyzing'?anaCloths:[cloth]);
+    var cloth=(inResult&&tab==='color'&&!cmp)?drape.fill:'plain';
+    stage.setCloths(view==='analyzing'?anaCloths:[cmp?compare.sides[0].fill:cloth]);
+    if(cmp){ stage2.setShot(p?p.url:null); stage2.setCloths([compare.sides[1].fill]); }
     paintOn(result,cloth);
     paintOn(anaPanel,view==='analyzing'?anaCloths[anaCloths.length-1]:'plain');
     relayout();
+    if(switched){
+      stageEl.getBoundingClientRect(); stage2El.getBoundingClientRect();
+      [stageEl,stage2El].forEach(function(e){ e.classList.remove('noanim'); });
+    }
   }
   function syncStaleUI(){
     staleBanner.hidden=!isStale();
@@ -723,7 +772,7 @@
   });
   if(window.ResizeObserver){
     var ro=new ResizeObserver(function(){ relayout(); });
-    [stageEl,photoPanel,cameraPanel,anaPanel,$('tabColor')].forEach(function(e){ ro.observe(e); });
+    [stageEl,photoPanel,cameraPanel,anaPanel,$('tabColor'),$('comparePanel')].forEach(function(e){ ro.observe(e); });
   }else window.addEventListener('resize',function(){ relayout(); });
 
   /* 布に合わせて写真を動かす（顔の位置の自動推定がずれたとき用） */
@@ -734,16 +783,20 @@
     relayout();
   }
   var dragAt=null;
-  stageEl.addEventListener('pointerdown',function(e){
-    if(!stageEl.classList.contains('movable')) return;
-    dragAt=[e.clientX,e.clientY]; stageEl.classList.add('drag');
-    try{ stageEl.setPointerCapture(e.pointerId); }catch(x){}
+  function setDrag(on){ [stageEl,stage2El].forEach(function(e){ e.classList.toggle('drag',on); }); }
+  [stageEl,stage2El].forEach(function(el,n){
+    el.addEventListener('pointerdown',function(e){
+      if(!el.classList.contains('movable')) return;
+      if(comparing()&&compare.at!==n){ compare.at=n; syncCompare(); }
+      dragAt=[e.clientX,e.clientY]; setDrag(true);
+      try{ el.setPointerCapture(e.pointerId); }catch(x){}
+    });
+    el.addEventListener('pointermove',function(e){
+      if(!dragAt) return;
+      nudge(e.clientX-dragAt[0],e.clientY-dragAt[1]); dragAt=[e.clientX,e.clientY];
+    });
+    ['pointerup','pointercancel'].forEach(function(ev){ el.addEventListener(ev,function(){ dragAt=null; setDrag(false); }); });
   });
-  stageEl.addEventListener('pointermove',function(e){
-    if(!dragAt) return;
-    nudge(e.clientX-dragAt[0],e.clientY-dragAt[1]); dragAt=[e.clientX,e.clientY];
-  });
-  ['pointerup','pointercancel'].forEach(function(ev){ stageEl.addEventListener(ev,function(){ dragAt=null; stageEl.classList.remove('drag'); }); });
   stageEl.addEventListener('keydown',function(e){
     var m={ArrowLeft:[-6,0],ArrowRight:[6,0],ArrowUp:[0,-6],ArrowDown:[0,6]}[e.key];
     if(m&&stageEl.classList.contains('movable')){ e.preventDefault(); nudge(m[0],m[1]); }
@@ -763,10 +816,17 @@
     if(pendingFocusAnalyze){ pendingFocusAnalyze=false; focusAnalyze(); }
   }
   function leaveResultView(){
+    if(comparing()){ endCompare(); return; }
     if(pushedResultEntry) history.back(); else showPhotoView();
   }
   window.addEventListener('popstate',function(){
-    if(view==='result'){ pushedResultEntry=false; showPhotoView(); }
+    if(view!=='result') return;
+    pushedResultEntry=false;
+    if(comparing()){ // 端末の「戻る」では、まず1色の表示に戻る
+      try{ history.pushState({pccView:'result'},''); pushedResultEntry=true; }catch(e){}
+      endCompare(); return;
+    }
+    showPhotoView();
   });
   function focusAnalyze(){
     if(analyzeBtn.disabled||view!=='photo') return;
@@ -1854,6 +1914,60 @@
     each($('palette').children,function(b,n){ b.setAttribute('aria-pressed',n===i?'true':'false'); });
     syncView();
   }
+  /* ---------- 2色を並べる ---------- */
+  function compareSets(){
+    var list=[['best','似合う色'],['avoid','苦手な色'],['metal','金と銀']];
+    if(lastRes.close) list.splice(1,0,['runner',TYPES[lastRes.second].title+'の色']);
+    return list.map(function(d){
+      return {key:d[0],label:d[1],items:drapeSet(d[0]).map(function(it){ it.set=d[0]; it.label=d[0]==='metal'?'':d[1]; return it; })};
+    });
+  }
+  function startCompare(){
+    var sets={}; compareSets().forEach(function(x){ sets[x.key]=x.items; });
+    var best=sets.best[bestIndex()], pair;
+    if(drape.set==='metal') pair=[sets.metal[0],sets.metal[1]];
+    else if(drape.set==='best') pair=[sets.best[drape.i],sets.avoid[0]];
+    else pair=[best,(sets[drape.set]||sets.avoid)[drape.i]];
+    compare={sides:pair,at:1};
+    renderChoices(); syncCompare(); syncView();
+    $('side1').focus({preventScroll:true});
+  }
+  function endCompare(){
+    var it=compare.sides[compare.at]; compare=null;
+    showSet(it.set,drapeSet(it.set).map(function(x){ return x.name; }).indexOf(it.name));
+    $('compareBtn').focus({preventScroll:true});
+  }
+  function renderChoices(){
+    var box=$('chooseSets'); box.innerHTML='';
+    compareSets().forEach(function(set){
+      var g=document.createElement('div'), h=document.createElement('p'), row=document.createElement('div');
+      g.setAttribute('role','group'); g.setAttribute('aria-label',set.label);
+      if(set.items.length<5) g.className='few';
+      h.className='sub'; h.textContent=set.label; row.className='swatches';
+      set.items.forEach(function(it){
+        var b=document.createElement('button'), dot=document.createElement('i');
+        b.type='button'; b.setAttribute('aria-label',it.name); b.setAttribute('data-key',it.set+it.name);
+        dot.style.background=it.dot||it.fill; b.appendChild(dot);
+        b.addEventListener('click',function(){ compare.sides[compare.at]=it; syncCompare(); syncView(); });
+        row.appendChild(b);
+      });
+      g.appendChild(h); g.appendChild(row); box.appendChild(g);
+    });
+  }
+  function syncCompare(){
+    compare.sides.forEach(function(it,n){
+      var b=$('side'+n);
+      b.children[0].textContent=it.name; b.children[1].textContent=it.label;
+      b.setAttribute('aria-pressed',n===compare.at?'true':'false');
+      paintOn(b,it.fill);
+    });
+    var now=compare.sides[compare.at];
+    each($('chooseSets').querySelectorAll('button'),function(b){ b.setAttribute('aria-pressed',b.getAttribute('data-key')===now.set+now.name?'true':'false'); });
+  }
+  $('compareBtn').addEventListener('click',startCompare);
+  $('compareEndBtn').addEventListener('click',endCompare);
+  [0,1].forEach(function(n){ $('side'+n).addEventListener('click',function(){ compare.at=n; syncCompare(); }); });
+
   $('copyHexBtn').addEventListener('click',function(){
     var h=$('drapeHex').textContent; if(h) copyText(h,h+' をコピーしました');
   });
@@ -1868,6 +1982,7 @@
     res.second=order.filter(function(k){ return k!==res.typeKey && (!middle||isWarmKey(k)!==isWarmKey(res.typeKey)); })[0];
     var second=TYPES[res.second];
     res.desc=close?('の可能性が高めです。'+(middle?second.title+'の色も似合うかもしれません。':'次に近いのは'+second.title+'です。')):t.desc;
+    res.close=close; compare=null;
     lastRes=res; hasResult=true; resultPhotoVersion=photoVersion;
 
     // 似合う色
@@ -1945,6 +2060,7 @@
     scheduleAiAdvice(res);
   }
   $('runnerBtn').addEventListener('click',function(){
+    compare=null;
     setTab('color');
     showSet('runner',TYPES[lastRes.second].first||1);
   });
