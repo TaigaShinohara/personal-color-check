@@ -294,6 +294,7 @@
       <div>
         <h1 class="typeName" id="resultTitle" tabindex="-1">—</h1>
         <p id="resultDesc"></p>
+        <p id="resultNote" hidden>壁や照明の色と見分けにくい写真でした。昼間の窓のそばで、白い壁の前で撮り直してください。</p>
       </div>
       <div class="swatches" id="palette" role="group" aria-label="顔にあてる色"></div>
       <div class="nowColor">
@@ -1125,7 +1126,8 @@
     var W=Math.max(2,Math.round(iw*sc)), H=Math.max(2,Math.round(ih*sc));
     var c=document.createElement('canvas'); c.width=W; c.height=H;
     var x=c.getContext('2d',{willReadFrequently:true}); x.drawImage(img,0,0,W,H);
-    var data=x.getImageData(0,0,W,H).data, box=estimateFaceBox(data,W,H,estimateWhiteBalance(data,W,H));
+    var data=x.getImageData(0,0,W,H).data, wb=estimateWhiteBalance(data,W,H);
+    var box=estimateFaceBox(data,W,H,wb,findWall(data,W,H,wb));
     if(!box) return null;
     // estimateFaceBox は左右を約1割ずつ広げ、首まで含むことがある。顔の縦横比であごの位置を抑える。
     // 口を隠すより首が見えるほうがよいので、比は大きめに取る
@@ -1272,12 +1274,56 @@
     }catch(e){ return Promise.resolve(null); }
   }
 
+  /* 肌に近い色の壁を探す。写真の上端と左右の上側から、色がなめらかに続く範囲を壁とみなす。
+     mask は CELL 四方ごとの印。leaked は、除くと肌がほとんど残らず、壁と顔を分けられなかったとき */
+  var CELL=4;
+  function findWall(data,W,H,wb){
+    var gw=Math.floor(W/CELL), gh=Math.floor(H/CELL), n=gw*gh;
+    var skin=new Uint8Array(n), mask=new Uint8Array(n), labs=new Array(n), seed=new Int32Array(n), queue=[];
+    for(var gy=0;gy<gh;gy++){
+      for(var gx=0;gx<gw;gx++){
+        var r=0,g=0,b=0;
+        for(var dy=0;dy<CELL;dy++) for(var dx=0;dx<CELL;dx++){
+          var i=((gy*CELL+dy)*W+gx*CELL+dx)*4; r+=data[i]; g+=data[i+1]; b+=data[i+2];
+        }
+        r/=CELL*CELL; g/=CELL*CELL; b/=CELL*CELL;
+        var c=gy*gw+gx;
+        labs[c]=rgbToLab(r,g,b);
+        if(isSkinPx(r,g,b)||isSkinPx(clamp(r*wb.r,0,255),clamp(g*wb.g,0,255),clamp(b*wb.b,0,255))) skin[c]=1;
+      }
+    }
+    function dE(p,q){ var u=labs[p],v=labs[q]; return Math.sqrt(Math.pow(u[0]-v[0],2)+Math.pow(u[1]-v[1],2)+Math.pow(u[2]-v[2],2)); }
+    function start(c){ if(skin[c]&&!mask[c]){ mask[c]=1; seed[c]=c; queue.push(c); } }
+    for(var x=0;x<gw;x++) start(x);
+    for(var y=0;y<gh*0.55;y++){ start(y*gw); start(y*gw+gw-1); }
+    for(var q=0;q<queue.length;q++){
+      var at=queue[q], ax=at%gw;
+      [ax>0?at-1:-1, ax<gw-1?at+1:-1, at-gw, at+gw].forEach(function(to){
+        if(to<0||to>=n||mask[to]||!skin[to]) return;
+        // 隣との差が小さく、出発点の色からも離れすぎない所だけへ広げる
+        if(dE(at,to)>3.5||dE(seed[at],to)>14) return;
+        mask[to]=1; seed[to]=seed[at]; queue.push(to);
+      });
+    }
+    var left=0,top=0;
+    for(var k=0;k<n;k++) if(skin[k]&&!mask[k]) left++;
+    for(var t=0;t<gw;t++) top+=mask[t];
+    var behind=top>gw*0.5; // 上端の半分以上が続いていれば壁。そうでなければ、大きく写った顔のことが多い
+    return {mask:mask,share:queue.length/Math.max(1,n),behind:behind,gw:gw,gh:gh,
+      leaked:left<n*0.02||(!behind&&left<queue.length*0.25)};
+  }
+  function isWall(wall,x,y){
+    if(!wall||wall.leaked) return false;
+    return wall.mask[Math.min(wall.gh-1,Math.floor(y/CELL))*wall.gw+Math.min(wall.gw-1,Math.floor(x/CELL))]===1;
+  }
+
   /* Estimate a face box from the skin-pixel distribution (fallback) */
-  function estimateFaceBox(data,W,H,wb){
+  function estimateFaceBox(data,W,H,wb,wall){
     var xs=[],ys=[];
     var wr=(wb&&wb.r)||1, wg=(wb&&wb.g)||1, wbl=(wb&&wb.b)||1;
     for(var y=0;y<H;y+=4){
       for(var x=0;x<W;x+=4){
+        if(isWall(wall,x,y)) continue;
         var idx=(y*W+x)*4;
         var r=data[idx],g=data[idx+1],b=data[idx+2];
         if(isSkinPx(r,g,b) || isSkinPx(clamp(r*wr,0,255),clamp(g*wg,0,255),clamp(b*wbl,0,255))){
@@ -1349,7 +1395,7 @@
     {id:'nose',    label:'鼻まわり',x0:0.42,x1:0.58,y0:0.38,y1:0.56,w:0.4}
   ];
 
-  function analyzePhoto(photo,faceBoxNatural,nativeInfo){
+  function analyzePhoto(photo,faceBoxNatural,nativeInfo,keepWall){
     var img=photo && photo.img;
     if(!img) return null;
     var iw=img.naturalWidth||img.width, ih=img.naturalHeight||img.height;
@@ -1366,6 +1412,10 @@
     // white balance
     var wb=estimateWhiteBalance(data,W,H);
 
+    // 人物の切り抜きがある端末では、壁はそちらで除かれる
+    var wall=(nativeInfo&&nativeInfo.maskImg)?null:findWall(data,W,H,wb);
+    if(wall && keepWall) wall.leaked=wall.behind=true;
+
     // face box in working coords
     var box=null, faceSource='推定';
     if(faceBoxNatural){
@@ -1373,7 +1423,7 @@
       faceSource='顔検出';
       if(nativeInfo && nativeInfo.box) faceSource='端末AIで顔検出';
     }else{
-      box=estimateFaceBox(data,W,H,wb);
+      box=estimateFaceBox(data,W,H,wb,wall);
       if(box) faceSource='肌分布から推定';
     }
     if(!box){ box={x:W*0.18,y:H*0.05,w:W*0.64,h:H*0.88}; faceSource='中央配置として推定'; }
@@ -1443,6 +1493,7 @@
           var r=data[idx],g=data[idx+1],b=data[idx+2],a=data[idx+3];
           if(a<200) continue;
           if(maskData && maskProb(x,y)<0.35) continue; // outside the person
+          if(isWall(wall,x,y)) continue;
           var lum=0.299*r+0.587*g+0.114*b;
           if(lum<35||lum>246) continue; // deep shadow / blown highlight
           var cr=clamp(r*wb.r,0,255), cg=clamp(g*wb.g,0,255), cb=clamp(b*wb.b,0,255);
@@ -1473,7 +1524,10 @@
         r:sR/kept,g:sG/kept,bl:sB/kept,count:kept,stdB:Math.sqrt(varB/kept),w:rg.w*Math.min(1,kept/600)});
       totalSamples+=kept;
     });
-    if(regions.length===0||totalSamples<120) return null;
+    if(regions.length===0||totalSamples<120){
+      // 顔が画面いっぱいだと、顔ごと壁とみなすことがある。壁を除かずに測り直す
+      return (wall && !wall.leaked)?analyzePhoto(photo,faceBoxNatural,nativeInfo,true):null;
+    }
 
     // weighted combine, then drop a region that disagrees strongly (shadow / makeup patch)
     function combine(list){
@@ -1563,19 +1617,29 @@
 
     var blur=blurScore(ctx,W,H,box);
     var metrics=computeMetrics(comb.L,comb.a,comb.b,contrast);
+    // 壁のせいで結果を信じきれないか。顔と壁を分けられないとき、または
+    // 壁の色なのか照明の色なのか決められず、補正の有無でタイプが変わるとき
+    var unsure=false;
+    if(wall && wall.leaked && wall.behind && !faceBoxNatural) unsure=true;
+    else if(wall && wall.share>0.12){
+      var raw=rgbToLab(comb.r/wb.r,comb.g/wb.g,comb.bl/wb.b);
+      unsure=computeMetrics(raw[0],raw[1],raw[2],contrast).typeKey!==metrics.typeKey;
+    }
     var conf=computeConfidence({
       samples:totalSamples, regionCount:regions.length,
       stdB:regions.reduce(function(s,r){return s+r.stdB},0)/regions.length,
       cheekDiff:cheekDiff, blown:blownRatio, dark:darkRatio, blur:blur,
       margin:metrics.margin, warm:metrics.warm, cast:wb.cast
     });
+    conf=capConfidence(conf,metrics,unsure);
     return {
+      unsure:unsure,
       L:comb.L,a:comb.a,b:comb.b,r:Math.round(comb.r),g:Math.round(comb.g),bl:Math.round(comb.bl),
       contrast:contrast,warm:metrics.warm, probs:metrics.probs, typeKey:metrics.typeKey, margin:metrics.margin,
       conf:conf, hairLab:hairLab, eyeLab:eyeLab, regions:regions.length, samples:totalSamples, dropped:droppedRegion?droppedRegion.label:null,
       spreadB:spreadB, spreadL:spreadL, cast:wb.cast, blown:blownRatio, dark:darkRatio,
       quality:buildQuality({samples:totalSamples,regionCount:regions.length,faceArea:faceAreaRatio,faceSource:faceSource,lum:comb.L,
-        cheekDiff:cheekDiff,blown:blownRatio,dark:darkRatio,blur:blur,cast:wb.cast,dropped:droppedRegion?droppedRegion.label:null})
+        cheekDiff:cheekDiff,blown:blownRatio,dark:darkRatio,blur:blur,cast:wb.cast,dropped:droppedRegion?droppedRegion.label:null,unsure:unsure})
     };
   }
 
@@ -1590,6 +1654,7 @@
     items.push({ok:q.blur>=40, text:q.blur>=40?'輪郭がシャープで、ぶれの影響は小さいです':'少しぶれ／ピンボケ気味です。静止して撮った写真がおすすめです'});
     items.push({ok:true, text:q.cast>0.05?('照明の色かぶりを約'+Math.round(q.cast*100)+'%補正しました'):'照明の色かぶりはほとんどありませんでした'});
     if(q.dropped) items.push({ok:false,text:'「'+q.dropped+'」の色が他部位と大きく違ったため、影やメイクの影響とみて除外しました'});
+    if(q.unsure) items.push({ok:false,text:'壁の色と、肌や照明の色を見分けられませんでした。白い壁の前で撮ると安定します'});
     items.push({ok:true,text:'顔の位置：'+q.faceSource});
     return items;
   }
@@ -1650,10 +1715,24 @@
     return Math.round(clamp(c,30,97));
   }
 
+  /* 僅差かどうかの条件はここだけに置く。最初の画面、理由、安定度のすべてで使う */
+  function isMiddle(m){ return m.warm>43&&m.warm<57; }
+  function isCloseCall(m){ return isMiddle(m)||m.margin<15; }
+  function capConfidence(c,m,unsure){
+    if(unsure) return Math.min(c,55);          // 「低め」
+    return isCloseCall(m)?Math.min(c,79):c;    // 「高い」とは言わない
+  }
+
   /* ---------- aggregate multiple photos ---------- */
   function aggregate(results){
-    if(results.length===1) return results[0];
     var droppedNote=null;
+    // 壁と見分けられた写真が1枚でもあれば、見分けられない写真は使わない
+    var sure=results.filter(function(r){ return !r.unsure; });
+    if(sure.length && sure.length<results.length){
+      results=sure;
+      droppedNote='壁の色と見分けられない写真があったため、平均から除外しました';
+    }
+    if(results.length===1){ results[0].droppedNote=droppedNote; return results[0]; }
     // When 3 photos are present, drop at most 1 strong outlier whose b* deviates > 6 from the median
     if(results.length>=3){
       var bs=results.map(function(r){return r.b;});
@@ -1716,11 +1795,12 @@
       }
       hairLab=merge('hairLab'); eyeLab=merge('eyeLab');
     })();
-    return {L:L,a:a,b:b,r:Math.round(R/tw),g:Math.round(G/tw),bl:Math.round(B/tw),
+    var unsure=!sure.length, aggM={warm:aggWarm,margin:bestP-secondP};
+    return {unsure:unsure,L:L,a:a,b:b,r:Math.round(R/tw),g:Math.round(G/tw),bl:Math.round(B/tw),
       hairLab:hairLab, eyeLab:eyeLab,
       spreadB:spB/tw,spreadL:spL/tw,cast:cst,blown:blw/tw,dark:drk/tw,
       warm:aggWarm,probs:probs,typeKey:best,margin:bestP-secondP,
-      conf:Math.round(clamp(bestConf+bonus,30,97)),regions:src.regions,samples:results.reduce(function(s,r){return s+r.samples;},0),
+      conf:capConfidence(Math.round(clamp(bestConf+bonus,30,97)),aggM,unsure),regions:src.regions,samples:results.reduce(function(s,r){return s+r.samples;},0),
       quality:src.quality,multiCount:results.length,droppedNote:droppedNote||disagreeNote};
   }
 
@@ -1782,14 +1862,18 @@
   function render(res){
     var t=TYPES[res.typeKey];
     var order=Object.keys(res.probs).sort(function(x,y){ return res.probs[y]-res.probs[x]; });
-    res.second=order.filter(function(k){ return k!==res.typeKey; })[0];
-    var second=TYPES[res.second], tentative=(res.conf<60||res.margin<12);
-    var middle=(res.warm>43&&res.warm<57), close=(res.margin<15||res.conf<60||middle);
+    var middle=isMiddle(res), close=isCloseCall(res)||res.conf<60;
+    function isWarmKey(k){ return k==='spring'||k==='autumn'; }
+    // 黄みと青みが中間のときに比べたいのは、反対側でいちばん近いタイプ
+    res.second=order.filter(function(k){ return k!==res.typeKey && (!middle||isWarmKey(k)!==isWarmKey(res.typeKey)); })[0];
+    var second=TYPES[res.second];
+    res.desc=close?('の可能性が高めです。'+(middle?second.title+'の色も似合うかもしれません。':'次に近いのは'+second.title+'です。')):t.desc;
     lastRes=res; hasResult=true; resultPhotoVersion=photoVersion;
 
     // 似合う色
     $('resultTitle').textContent=t.title;
-    $('resultDesc').textContent=tentative?('の可能性が高めです。次に近いのは'+second.title+'です。'):t.desc;
+    $('resultDesc').textContent=res.desc;
+    $('resultNote').hidden=!res.unsure;
     showSet('best');
 
     // 使い方
@@ -2016,7 +2100,7 @@
   function summaryText(){
     if(!lastRes) return '';
     var t=TYPES[lastRes.typeKey];
-    var lines=['【パーソナルカラー判定結果】','タイプ：'+t.title,'判定の安定度：'+lastRes.conf+' / 100（正解の確率ではありません）','肌の色：'+lastRes.hex,'','理由：'];
+    var lines=['【パーソナルカラー判定結果】','タイプ：'+t.title+(lastRes.desc===t.desc?'':lastRes.desc),'判定の安定度：'+lastRes.conf+' / 100（正解の確率ではありません）','肌の色：'+lastRes.hex,'','理由：'];
     lastRes.reasons.forEach(function(r){ lines.push('・'+r); });
     lines.push('','似合う色：');
     t.palette.forEach(function(p){ lines.push('・'+p[1]+' '+p[0]+'（'+p[2]+'）'); });
@@ -2037,7 +2121,7 @@
     var ink=inkFor(main);
     c.fillStyle=ink;
     font(900,132); c.fillText(t.title,72,430,936);
-    font(500,40); c.fillText(t.desc,72,504,936);
+    font(500,40); c.fillText(lastRes.desc,72,504,936);
     font(500,32); c.fillText(lastRes.reasons.join('、'),72,560,936);
     cloth(590,3.6,'#FAFAFA');
     c.fillStyle='#1B1B1C';
