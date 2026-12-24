@@ -96,6 +96,11 @@
   .icon{width:44px;height:44px;border:0;border-radius:50%;background:var(--cloth);color:var(--ink);padding:0;display:grid;place-items:center;flex:none}
   .icon svg,.withIcon svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 
+  .lightBtn{margin-left:auto;padding:0 11px;font-size:var(--fs-small);white-space:nowrap;flex:none}
+  .lightBtn[aria-pressed="true"]{background:var(--ink);color:var(--cloth)}
+  /* 狭い画面で写真が複数あるときは1列に収まらないので、共有の下に置く */
+  @media (max-width:379px){ #drapeThumbs:not([hidden])~.lightBtn{position:absolute;right:0;top:52px} }
+
   /* ---------- 布の上の内容 ---------- */
   .panel{position:absolute;z-index:2;left:0;right:0;bottom:0;max-height:78%;overflow-y:auto;overscroll-behavior:contain;padding:4px 24px calc(24px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:16px}
   .panel>*{flex:none}
@@ -257,6 +262,7 @@
     <div class="thumbs" id="drapeThumbs" role="group" aria-label="色をあてる写真" hidden></div>
     <span></span>
     <button type="button" class="icon" id="helpBtn" aria-label="ヘルプ" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 114 2c-1 .7-1.5 1.2-1.5 2.2M12 16.8v.1"/></svg></button>
+    <button type="button" class="textBtn lightBtn" id="lightBtn" aria-pressed="false" hidden>照明補正</button>
     <button type="button" class="icon" id="openShareBtn" aria-label="保存・共有" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M8 8l4-4 4 4M5 13v6h14v-6"/></svg></button>
   </div>
 
@@ -563,7 +569,7 @@
     if(this.shot && this.shot.getAttribute('src')===src) return;
     if(this.shot) this.shot.remove();
     this.shot=document.createElement('img');
-    this.shot.className='shot'; this.shot.alt=''; this.shot.draggable=false; this.shot.src=src;
+    this.shot.className='shot'; this.shot.decoding='sync'; this.shot.alt=''; this.shot.draggable=false; this.shot.src=src;
     this.win.appendChild(this.shot);
   };
   Stage.prototype.fillOf=function(c){
@@ -773,14 +779,17 @@
     $('drapeThumbs').hidden=!(inResult&&tab==='color'&&photos.length>1);
     $('ovalText').hidden=!(view==='photo'&&!p);
     camVideo.hidden=view!=='camera';
-    stage.setShot(p&&view!=='camera'?p.url:null);
+    var shotUrl=p?((inResult&&p.lightOn&&p.fixedUrl)||p.url):null; // 補正した写真は結果でだけ使う
+    $('lightBtn').hidden=!(inResult&&tab==='color'&&p&&p.fixedUrl);
+    $('lightBtn').setAttribute('aria-pressed',p&&p.lightOn?'true':'false');
+    stage.setShot(view!=='camera'?shotUrl:null);
     var movable=inResult&&tab==='color'&&!!p;
     stageEl.classList.toggle('movable',movable); stage2El.classList.toggle('movable',movable);
     if(movable){ stageEl.tabIndex=0; stageEl.setAttribute('role','group'); stageEl.setAttribute('aria-label','色をあてている写真。矢印キーで位置を動かせます'); }
     else{ stageEl.removeAttribute('tabindex'); stageEl.removeAttribute('role'); stageEl.removeAttribute('aria-label'); }
     var cloth=(inResult&&tab==='color'&&!cmp)?drape.fill:'plain';
     stage.setCloths(view==='analyzing'?anaCloths:[cmp?compare.sides[0].fill:cloth]);
-    if(cmp){ stage2.setShot(p?p.url:null); stage2.setCloths([compare.sides[1].fill]); }
+    if(cmp){ stage2.setShot(shotUrl); stage2.setCloths([compare.sides[1].fill]); }
     paintOn(result,cloth);
     paintOn(anaPanel,view==='analyzing'?anaCloths[anaCloths.length-1]:'plain');
     relayout();
@@ -872,6 +881,7 @@
   }
 
   function revokePhoto(p){
+    if(p) dropFixed(p);
     if(p && p.isBlobUrl && p.url){
       try{ URL.revokeObjectURL(p.url); }catch(e){}
       p.isBlobUrl=false;
@@ -1462,6 +1472,36 @@
     return gains;
   }
 
+  /* 測定と同じ補正をかけた写真を作る。布をあてて見比べるために使い、元の写真は残す */
+  function dropFixed(p){
+    if(p.fixedUrl) URL.revokeObjectURL(p.fixedUrl);
+    p.fixedUrl=null; p.fixedImg=null; p.lightOn=false;
+  }
+  function makeFixed(p){
+    dropFixed(p);
+    var wb=p.wb;
+    if(!wb||wb.cast<=0.05) return Promise.resolve();
+    return new Promise(function(done){
+      var iw=p.img.naturalWidth, ih=p.img.naturalHeight, sc=Math.min(1,1600/Math.max(iw,ih));
+      var c=document.createElement('canvas'); c.width=Math.round(iw*sc); c.height=Math.round(ih*sc);
+      var x=c.getContext('2d',{willReadFrequently:true}); x.drawImage(p.img,0,0,c.width,c.height);
+      var im=x.getImageData(0,0,c.width,c.height), d=im.data;
+      for(var i=0;i<d.length;i+=4){ d[i]*=wb.r; d[i+1]*=wb.g; d[i+2]*=wb.b; } // 255 を超えた分は配列側で丸められる
+      x.putImageData(im,0,0);
+      c.toBlob(function(blob){
+        if(!blob||photos.indexOf(p)<0){ done(); return; }
+        var url=URL.createObjectURL(blob), img=new Image();
+        img.onload=function(){
+          p.fixedUrl=url; p.fixedImg=img; // 切り替えたときに待たせないよう、読み込んだまま持つ
+          p.lightOn=!wb.unsure;           // 壁の色か照明の色か決められないときは、元の色から始める
+          done();
+        };
+        img.onerror=function(){ URL.revokeObjectURL(url); done(); };
+        img.src=url;
+      },'image/jpeg',0.93);
+    }).catch(function(){}); // 作れなくても、元の写真で続ける
+  }
+
   /* Blur estimate: Laplacian variance over the face crop (grayscale, 96px) */
   function blurScore(ctx,W,H,box){
     if(!box || box.w<4 || box.h<4) return 999;
@@ -1729,6 +1769,7 @@
       margin:metrics.margin, warm:metrics.warm, cast:wb.cast
     });
     conf=capConfidence(conf,metrics,unsure);
+    photo.wb={r:wb.r,g:wb.g,b:wb.b,cast:wb.cast,unsure:unsure};
     return {
       unsure:unsure,
       L:comb.L,a:comb.a,b:comb.b,r:Math.round(comb.r),g:Math.round(comb.g),bl:Math.round(comb.bl),
@@ -2017,6 +2058,11 @@
   $('compareEndBtn').addEventListener('click',endCompare);
   [0,1].forEach(function(n){ $('side'+n).addEventListener('click',function(){ compare.at=n; syncCompare(); }); });
 
+  $('lightBtn').addEventListener('click',function(){
+    var p=photos[activeIdx]||photos[0]; if(!p||!p.fixedUrl) return;
+    p.lightOn=!p.lightOn; syncView();
+    toast(p.lightOn?'照明の色を直しました':'元の写真の色です');
+  });
   $('copyHexBtn').addEventListener('click',function(){
     var h=$('drapeHex').textContent; if(h) copyText(h,h+' をコピーしました');
   });
@@ -2233,10 +2279,11 @@
     requestAnimationFrame(function(){
       requestAnimationFrame(function(){
         var jobs=photos.map(function(p){
+          p.wb=null;
           return getNativeData(p).then(function(native){
             if(native && native.box) return analyzePhoto(p, native.box, native);
             return detectFace(p.img).then(function(box){ return analyzePhoto(p, box, native); });
-          });
+          }).then(function(res){ return makeFixed(p).then(function(){ return res; }); });
         });
         Promise.all(jobs).then(function(out){
           var remain=Math.max(0, minWait-(Date.now()-t0));
