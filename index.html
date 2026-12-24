@@ -74,6 +74,10 @@
   .stage .oval.live{stroke:#fff}
   .stage .layer{transition:transform var(--move)}
   .stage .layer .body{transition:fill .28s ease}
+  .stage .mark{fill:none;opacity:0;transition:opacity .25s ease}
+  .stage .mark.show{opacity:1}
+  .stage .mark .edge{stroke:#1B1B1C;stroke-width:5}
+  .stage .mark .line{stroke:#fff;stroke-width:2.5}
   .stage .layer .fold{fill:#000;opacity:.09}
   .stage.noanim *,.stage.drag *{transition:none !important}
   .stage.movable{touch-action:none;cursor:grab}
@@ -155,6 +159,10 @@
   #chooseSets>.few{flex:0 1 auto}
   .choose .few .swatches button{flex:0 0 44px}
   .choose .link{margin:0 auto}
+  .look{flex:1 1 100%;margin-bottom:8px}
+  .look>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:4px}
+  .look .btn{min-height:44px;font-size:var(--fs-small);padding:0 4px}
+  .look .btn[aria-pressed="true"]{background:var(--ink);color:var(--cloth)}
   .useList{display:flex;flex-direction:column;gap:12px}
   .useList li{display:flex;align-items:center;gap:16px;min-height:56px}
   .useList .cut{display:flex;flex:0 0 96px;height:44px;border-radius:0 0 12px 12px;overflow:hidden;border:1px solid var(--line);border-top:0}
@@ -230,6 +238,7 @@
     :root{--fs-type:36px;--fs-h1:23px}
     .panel{gap:12px;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
     #result .panel{padding-bottom:12px}
+    .choose .link{display:none} /* 左上の「戻る」で戻れる */
     .btn{min-height:48px}
   }
   @media (prefers-reduced-motion: reduce){
@@ -332,6 +341,14 @@
         <button type="button" id="side1"><strong></strong><span></span></button>
       </div>
       <div class="choose">
+        <div class="look" role="group" aria-labelledby="lookTitle">
+          <p id="lookTitle"><b>どちらの顔がよく見える？</b></p>
+          <div>
+            <button type="button" class="btn" data-look="cheek" aria-pressed="false">頬の血色</button>
+            <button type="button" class="btn" data-look="eye" aria-pressed="false">目の下の影</button>
+            <button type="button" class="btn" data-look="line" aria-pressed="false">輪郭</button>
+          </div>
+        </div>
         <div id="chooseSets" style="display:contents"></div>
         <button type="button" class="link" id="compareEndBtn">1色に戻す</button>
       </div>
@@ -555,6 +572,24 @@
     if(c==='silver') return 'url(#'+this.el.id+'Silver)';
     return c;
   };
+  /* 顔の見どころに印をつける。形は、あごの先を原点、顔の幅を1とした比率。name が空なら消す */
+  var LOOK_D={
+    cheek:'M-.46 -.55a.12 .1 0 1 0 .24 0a.12 .1 0 1 0 -.24 0M.22 -.55a.12 .1 0 1 0 .24 0a.12 .1 0 1 0 -.24 0',
+    eye:'M-.31 -.68Q-.2 -.58 -.09 -.68M.09 -.68Q.2 -.58 .31 -.68',
+    line:'M-.57 -.66C-.55 -.22 -.28 .02 0 .02S.55 -.22 .57 -.66'
+  };
+  Stage.prototype.setMark=function(name){
+    if(!this.mark){
+      this.mark=svgEl('g',{'class':'mark'});
+      ['edge','line'].forEach(function(c){ this.mark.appendChild(svgEl('path',{'class':c,'vector-effect':'non-scaling-stroke','stroke-linecap':'round'})); },this);
+    }
+    if(name){
+      each(this.mark.children,function(e){ e.setAttribute('d',LOOK_D[name]); });
+      this.svg.appendChild(this.mark); // 布より手前
+      this.mark.getBoundingClientRect();
+    }
+    this.mark.setAttribute('class','mark'+(name?' show':''));
+  };
   /* cloths: 奥から手前の順。新しい布は下から来て、いらない布は下へ去る */
   Stage.prototype.setCloths=function(cloths){
     var self=this, H=this.el.clientHeight||900;
@@ -623,6 +658,7 @@
       this.oval.setAttribute('rx',fw*0.53); this.oval.setAttribute('ry',ry);
     }
     this.faceMid=chinY-fw*0.7;
+    if(this.mark) this.mark.setAttribute('transform','translate('+cx+' '+chinY+') scale('+fw+')');
     if(o.video) o.video.style.height=Math.max(0,o.contentTop)+'px';
   };
 
@@ -723,6 +759,7 @@
     });
     var cmp=comparing(), switched=app.classList.contains('compare')!==cmp;
     if(cmp) $('tabColor').hidden=true;
+    else if(switched) look('');
     $('comparePanel').hidden=!cmp; stage2El.hidden=!cmp;
     $('tabBtnColor').setAttribute('aria-controls',cmp?'comparePanel':'tabColor');
     $('backBtn').setAttribute('aria-label',cmp?'1色に戻る':'写真に戻る');
@@ -1964,6 +2001,18 @@
     var now=compare.sides[compare.at];
     each($('chooseSets').querySelectorAll('button'),function(b){ b.setAttribute('aria-pressed',b.getAttribute('data-key')===now.set+now.name?'true':'false'); });
   }
+  var lookTimer=null;
+  function look(name){
+    clearTimeout(lookTimer);
+    stage.setMark(name); stage2.setMark(name);
+    each(document.querySelectorAll('[data-look]'),function(b){ b.setAttribute('aria-pressed',b.getAttribute('data-look')===name?'true':'false'); });
+    if(!name) return;
+    relayout();
+    lookTimer=setTimeout(function(){ look(''); },2200); // 印が残ると、肌の見え方の邪魔になる
+  }
+  each(document.querySelectorAll('[data-look]'),function(b){
+    b.addEventListener('click',function(){ look(b.getAttribute('data-look')); });
+  });
   $('compareBtn').addEventListener('click',startCompare);
   $('compareEndBtn').addEventListener('click',endCompare);
   [0,1].forEach(function(n){ $('side'+n).addEventListener('click',function(){ compare.at=n; syncCompare(); }); });
